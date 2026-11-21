@@ -4,7 +4,7 @@ import numpy as np
 
 class FaceDetectionInterFace(ABC):
     @abstractmethod
-    def detect_faces(self, image:np.ndarray) -> List[dict]:
+    def detect_faces(self, image:np.ndarray):
         pass
 
     @abstractmethod
@@ -15,9 +15,9 @@ class FaceDetectionInterFace(ABC):
         pass
 
     @abstractmethod
-    def preprocess_image(self, image:np.ndarray) -> np.ndarray:
+    def _preprocess_image(self, image:np.ndarray):
         pass
 
     @abstractmethod
-    def postprocess_detections(self, detections:np.ndarray) -> List[dict]:
+    def _postprocess_detections(self, detections:np.ndarray):
         pass
