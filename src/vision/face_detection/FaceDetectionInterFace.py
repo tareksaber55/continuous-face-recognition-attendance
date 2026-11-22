@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import List
 import numpy as np
 
 class FaceDetectionInterFace(ABC):
@@ -19,5 +18,5 @@ class FaceDetectionInterFace(ABC):
         pass
 
     @abstractmethod
-    def _postprocess_detections(self, detections:np.ndarray):
+    def _postprocess_detections(self, detections:np.ndarray, meta:dict):
         pass
