@@ -1,4 +1,3 @@
-from vision.face_detection.FaceDetectionInterFace import FaceDetectionInterFace
 import onnxruntime as ort
 import numpy as np
 from typing import Optional
@@ -8,7 +7,7 @@ from utils.nms import nms
 from utils.draw_shapes import draw_bbox
 from pathlib import Path
 
-class SCRFDProvider(FaceDetectionInterFace):
+class SCRFDProvider:
     def __init__(
         self,
         model_path: str,
