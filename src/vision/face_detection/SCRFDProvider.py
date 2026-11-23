@@ -217,7 +217,7 @@ class SCRFDProvider:
 if __name__ == "__main__":
     model_name = "scrfd_10g_bnkps.onnx"
 
-    model_path = Path(__file__).parents[3] / "weights" / model_name
+    model_path = Path(__file__).parents[2] / "weights" / model_name
     model_path = str(model_path.resolve())
 
     model = SCRFDProvider(
@@ -226,7 +226,7 @@ if __name__ == "__main__":
         nms_threshold=0.4
     )
 
-    image_path = Path(__file__).parents[3] / "assets" / "Gemini_Generated_Image_eya0xbeya0xbeya0.png"
+    image_path = Path(__file__).parents[2] / "assets" / "Gemini_Generated_Image_eya0xbeya0xbeya0.png"
     image_path = str(image_path.resolve())
 
     image = cv2.imread(image_path)
