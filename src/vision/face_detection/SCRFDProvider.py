@@ -95,7 +95,6 @@ class SCRFDProvider:
     def _preprocess_image(self, image: np.ndarray):
         """Letterbox to input_size, BGR->RGB, (x - 127.5) / 128, NCHW float32."""
         if image is None or image.size == 0:
-            self.logger.error("Input image is None or empty")
             raise ValueError("Input image is None or empty")
 
         # Accept grayscale / BGRA inputs
@@ -148,7 +147,6 @@ class SCRFDProvider:
         Returns (N, 15): [x1, y1, x2, y2, score, 10 landmark coords].
         """
         if len(outputs) != 9:
-            self.logger.error(f"Expected 9 output tensors, got {len(outputs)}")
             raise ValueError(f"Expected 9 output tensors, got {len(outputs)}")
 
         n_strides = len(self.strides)
