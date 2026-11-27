@@ -85,7 +85,7 @@ def fuse_score(cost_matrix, detections):
 
 
 def linear_assignment(cost_matrix, thresh):
-
+    # row represents tracks , col represents detections
     rows, cols = cost_matrix.shape
 
     if rows == 0 or cols == 0:
