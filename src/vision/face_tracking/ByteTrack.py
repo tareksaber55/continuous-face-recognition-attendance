@@ -44,7 +44,7 @@ class ByteTracker:
         self.lost_stracks = []
         self.removed_stracks = []
 
-    def update(self, output_results):
+    def update(self, output_results:list[list]):
 
         self.frame_id += 1
 
@@ -95,18 +95,18 @@ class ByteTracker:
             inds_high
         )
 
-        dets = bboxes[remain_inds]
-        scores_keep = scores[remain_inds]
+        high_det = bboxes[remain_inds]
+        high_scores = scores[remain_inds]
 
-        dets_second = bboxes[inds_second]
-        scores_second = scores[inds_second]
+        low_det = bboxes[inds_second]
+        low_scores = scores[inds_second]
 
         detections = [
             STrack(
                 STrack.tlbr_to_tlwh(tlbr),
                 score
             )
-            for tlbr, score in zip(dets, scores_keep)
+            for tlbr, score in zip(high_det, high_scores)
         ]
 
         # --------------------------------------------------
@@ -190,19 +190,19 @@ class ByteTracker:
                 score
             )
             for tlbr, score in zip(
-                dets_second,
-                scores_second
+                low_det,
+                low_scores
             )
         ]
 
-        r_tracked_stracks = [
+        remaining_tracked_stracks = [
             strack_pool[i]
             for i in u_track
             if strack_pool[i].state == TrackState.Tracked
         ]
 
         dists = Matching.iou_distance(
-            r_tracked_stracks,
+            remaining_tracked_stracks,
             detections_second
         )
 
@@ -215,7 +215,7 @@ class ByteTracker:
 
         for itracked, idet in matches:
 
-            track = r_tracked_stracks[itracked]
+            track = remaining_tracked_stracks[itracked]
             detection = detections_second[idet]
 
             track.update(
@@ -229,7 +229,7 @@ class ByteTracker:
 
         for it in u_track:
 
-            track = r_tracked_stracks[it]
+            track = remaining_tracked_stracks[it]
 
             if track.state != TrackState.Lost:
 
@@ -391,19 +391,19 @@ class ByteTracker:
 # Track pool management.
 # ------------------------------------------------------
 
-def joint_stracks(tlista, tlistb):
+def joint_stracks(lista, listb):
 
     exists = {}
 
     result = []
 
-    for track in tlista:
+    for track in lista:
 
         exists[track.track_id] = True
 
         result.append(track)
 
-    for track in tlistb:
+    for track in listb:
 
         track_id = track.track_id
 
@@ -416,14 +416,14 @@ def joint_stracks(tlista, tlistb):
     return result
 
 
-def sub_stracks(tlista, tlistb):
+def sub_stracks(lista, listb):
 
     stracks = {
         track.track_id: track
-        for track in tlista
+        for track in lista
     }
 
-    for track in tlistb:
+    for track in listb:
 
         track_id = track.track_id
 
@@ -433,48 +433,50 @@ def sub_stracks(tlista, tlistb):
     return list(stracks.values())
 
 
-def remove_duplicate_stracks(stracksa, stracksb):
+def remove_duplicate_stracks(tracks_a, tracks_b):
 
-    pdist = Matching.iou_distance(
-        stracksa,
-        stracksb
+    iou_distances = Matching.iou_distance(
+        tracks_a,
+        tracks_b
     )
 
-    pairs = np.where(pdist < 0.15)
+    duplicate_pairs = np.where(iou_distances < 0.15)
+    # np.where() returns two arrays: First array: indices from tracks_a.
+    # Second array: corresponding indices from tracks_b.
 
-    dupa = []
-    dupb = []
+    duplicate_indices_a = []
+    duplicate_indices_b = []
 
-    for p, q in zip(*pairs):
+    for index_a, index_b in zip(*duplicate_pairs):
 
-        timep = (
-            stracksa[p].frame_id
-            - stracksa[p].start_frame
+        age_a = (
+            tracks_a[index_a].frame_id
+            - tracks_a[index_a].start_frame
         )
 
-        timeq = (
-            stracksb[q].frame_id
-            - stracksb[q].start_frame
+        age_b = (
+            tracks_b[index_b].frame_id
+            - tracks_b[index_b].start_frame
         )
 
-        if timep > timeq:
+        if age_a > age_b:
 
-            dupb.append(q)
+            duplicate_indices_b.append(index_b)
 
         else:
 
-            dupa.append(p)
+            duplicate_indices_a.append(index_a)
 
-    resa = [
+    remaining_tracks_a = [
         track
-        for i, track in enumerate(stracksa)
-        if i not in dupa
+        for index, track in enumerate(tracks_a)
+        if index not in duplicate_indices_a
     ]
 
-    resb = [
+    remaining_tracks_b = [
         track
-        for i, track in enumerate(stracksb)
-        if i not in dupb
+        for index, track in enumerate(tracks_b)
+        if index not in duplicate_indices_b
     ]
 
-    return resa, resb
+    return remaining_tracks_a, remaining_tracks_b
