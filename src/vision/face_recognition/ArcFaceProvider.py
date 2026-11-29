@@ -1,7 +1,6 @@
 from pathlib import Path
 from typing import Optional
 import onnxruntime as ort
-ort.preload_dlls()
 import cv2
 import numpy as np
 import os
@@ -131,6 +130,7 @@ class ArcFaceProvider:
 if __name__ == '__main__':
     # model
     model_path = Path(__file__).parents[2] / 'weights' / 'w600k_r50.onnx'
+    ort.preload_dlls()
     recognition_model = ArcFaceProvider(str(model_path))
 
     # image
