@@ -36,8 +36,6 @@ class SCRFDProvider:
         self.load_model(model_path)
 
     def load_model(self, model_path: str) -> None:
-        if hasattr(ort, "preload_dlls"):       # onnxruntime-gpu >= 1.21
-            ort.preload_dlls()
         self.session = ort.InferenceSession(model_path, providers=self.providers)
         model_input = self.session.get_inputs()[0]
         self.input_name = model_input.name
@@ -94,8 +92,6 @@ class SCRFDProvider:
 
     def _preprocess_image(self, image: np.ndarray):
         """Letterbox to input_size, BGR->RGB, (x - 127.5) / 128, NCHW float32."""
-        if image is None or image.size == 0:
-            raise ValueError("Input image is None or empty")
 
         # Accept grayscale / BGRA inputs
         if image.ndim == 2:
@@ -217,7 +213,8 @@ if __name__ == "__main__":
 
     model_path = Path(__file__).parents[2] / "weights" / model_name
     model_path = str(model_path.resolve())
-
+    if hasattr(ort, "preload_dlls"):       # onnxruntime-gpu >= 1.21
+        ort.preload_dlls()
     model = SCRFDProvider(
         model_path=model_path,
         confidence_threshold=0.29,
