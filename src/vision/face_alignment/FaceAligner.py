@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 from vision.face_detection.SCRFDProvider import SCRFDProvider
 from pathlib import Path
+import onnxruntime as ort
 
 class FaceAligner:
     """
@@ -69,7 +70,7 @@ if __name__ == '__main__':
     image_path = str((root / "assets" / "Gemini_Generated_Image_eya0xbeya0xbeya0.png").resolve())
     output_dir = root / "assets"
     output_dir.mkdir(parents=True, exist_ok=True)
-
+    ort.preload_dlls()
     detection_model = SCRFDProvider(
         model_path=model_path,
         confidence_threshold=0.29,
@@ -85,26 +86,18 @@ if __name__ == '__main__':
         raise RuntimeError("No faces detected")
 
     # Highest-confidence face
-    detection = min(detections, key=lambda d: d["score"])
+    detection = min(detections, key=lambda d: d.score)
 
-    bbox = np.array(detection["bbox"], dtype=np.float32)
-    landmarks = np.array(detection["landmarks"], dtype=np.float32)  # shape (5, 2)
+    bbox = np.array(detection.bbox, dtype=np.float32)
+    landmarks = np.array(detection.landmarks, dtype=np.float32)  # shape (5, 2)
 
-    h, w = image.shape[:2]
     x1, y1, x2, y2 = bbox.astype(int)
 
-    # Expand box by 25% on each side, clipped to the image
-    mw, mh = int((x2 - x1) * 0.25), int((y2 - y1) * 0.25)
-    cx1, cy1 = max(x1 - mw, 0), max(y1 - mh, 0)
-    cx2, cy2 = min(x2 + mw, w), min(y2 + mh, h)
 
-    face = image[cy1:cy2, cx1:cx2]
-
-    landmarks[:, 0] -= cx1
-    landmarks[:, 1] -= cy1
+    face = image[y1:y2, x1:x2]
 
     aligner = FaceAligner(image_size=112)
-    aligned_face = aligner.align(image=face, landmarks=landmarks)
+    aligned_face = aligner.align(image=image, landmarks=landmarks)
 
     cv2.imwrite(str(output_dir / "cropped_face.png"), face)
     cv2.imwrite(str(output_dir / "aligned_face.png"), aligned_face)
