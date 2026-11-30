@@ -6,6 +6,7 @@ import cv2
 from utils.nms import nms
 from utils.draw_shapes import draw_bbox
 from pathlib import Path
+from .Detection import Detection
 
 class SCRFDProvider:
     def __init__(
@@ -204,7 +205,7 @@ class SCRFDProvider:
         landmarks = ((landmarks - pad) / meta["scale"]).clip(0, max_xy)
 
         return [
-            {"bbox": b, "score": s, "landmarks": l}
+            Detection(bbox=b,score=s,landmarks=l)
             for b, s, l in zip(bboxes.tolist(), scores.tolist(), landmarks.tolist())
         ]
 
@@ -236,8 +237,8 @@ if __name__ == "__main__":
     landmarks_image = image.copy()
 
     for detection in detections:
-        bbox = detection["bbox"]
-        score = detection["score"]
+        bbox = detection.bbox
+        score = detection.score
 
         # Draw bounding box
         bbox_image = draw_bbox(
@@ -247,7 +248,7 @@ if __name__ == "__main__":
         )
 
         # Draw facial landmarks
-        landmarks = detection["landmarks"]
+        landmarks = detection.landmarks
 
         for landmark in landmarks:
             x, y = map(int, landmark)
