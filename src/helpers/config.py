@@ -10,7 +10,9 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore"
     )
-
+    # ################ App ################
+    APP_NAME: str
+    APP_VERSION: str
     # ################ DETECTION ################
     DETECTION_MODEL:str = "scrfd_2.5g_bnkps.onnx"
     DETECTION_CONFIDENCE_THRESHOLD: float = 0.29
@@ -20,7 +22,11 @@ class Settings(BaseSettings):
         "CUDAExecutionProvider",
         "CPUExecutionProvider"
     ]
-
+    DETECTION_MODEL_LITERAL: list[str] = [
+        "scrfd_2.5g_bnkps.onnx",
+        "scrfd_10g_bnkps.onnx",
+        "scrfd_34g_gnkps.onnx",
+    ]
     # ################ BYTE TRACK ################
 
     TRACK_THRESHOLD: float = 0.5
@@ -33,7 +39,7 @@ class Settings(BaseSettings):
     # ################ ENROLLMENT ################
 
     REQUIRED_PHOTOS: int = 5
-    PERSON_MIN_CONFIDENCE_THRESHOLD:int = 0.6
+    PERSON_MIN_CONFIDENCE_THRESHOLD: float = 0.6
 
 
 
