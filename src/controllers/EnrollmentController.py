@@ -21,7 +21,7 @@ class EnrollmentController(BaseController):
         if best_face.score < self.settings.PERSON_MIN_CONFIDENCE_THRESHOLD:
             raise ControllerExceptions.LowQualityFaceError()
 
-        aligned_face = self.alignment_model.align(image,best_face['landmarks'])
+        aligned_face = self.alignment_model.align(image,best_face.landmarks)
     
         embeddings = self.embedding_model.get_embedding(aligned_face)
 
