@@ -1,0 +1,48 @@
+from functools import lru_cache
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore"
+    )
+
+    # ################ DETECTION ################
+    DETECTION_MODEL:str = "scrfd_2.5g_bnkps.onnx"
+    DETECTION_CONFIDENCE_THRESHOLD: float = 0.29
+    NMS_IOU_THRESHOLD: float = 0.4
+
+    ONNX_PROVIDER: list[str] = [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+    ]
+
+    # ################ BYTE TRACK ################
+
+    TRACK_THRESHOLD: float = 0.5
+    LOW_TRACK_THRESHOLD: float = 0.29
+    MATCH_THRESHOLD: float = 0.8
+    TRACK_BUFFER: int = 30
+    FRAME_RATE: int = 30
+    BYTETRACK_MOT20: bool = False
+
+    # ################ ENROLLMENT ################
+
+    REQUIRED_PHOTOS: int = 5
+    PERSON_MIN_CONFIDENCE_THRESHOLD:int = 0.6
+
+
+
+'''
+@lru_cache is a Python decorator that stores the result of a function 
+so Python doesn't have to execute it again when called with the same arguments.
+'''
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
