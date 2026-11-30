@@ -5,7 +5,6 @@ from helpers.config import get_settings
 from vision.face_detection.SCRFDProvider import SCRFDProvider
 from vision.face_recognition.ArcFaceProvider import ArcFaceProvider
 from vision.face_alignment.FaceAligner import FaceAligner
-from vision.face_tracking.ByteTrack import ByteTracker
 from routes import enrollment
 
 
@@ -46,27 +45,6 @@ def create_embedding_model(settings):
     )
 
 
-def create_tracker(settings):
-    return ByteTracker(
-        track_thresh=settings.TRACK_THRESHOLD,
-        track_buffer=settings.TRACK_BUFFER,
-        match_thresh=settings.MATCH_THRESHOLD,
-        frame_rate=settings.FRAME_RATE,
-        low_thresh=settings.LOW_TRACK_THRESHOLD,
-        mot20=settings.BYTETRACK_MOT20,
-    )
-
-
-def release_resource(resource):
-    if resource is None:
-        return
-
-    release = getattr(resource, "release_model", None)
-    if not callable(release):
-        release = getattr(resource, "close", None)
-
-    if callable(release):
-        release()
 
 
 @asynccontextmanager
@@ -92,18 +70,11 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(
             "Failed to initialize or run the application"
         ) from e
+    app.detection_model.release_model()
+    app.embedding_model.release_model()
+    app.alignment_model = None
 
-    finally:
-        for resource in (
-            alignment_model,
-            embedding_model,
-            detection_model,
-        ):
-            try:
-                release_resource(resource)
-            except Exception:
-                # Log cleanup errors in production.
-                pass
+    
 
 
 app = FastAPI(lifespan=lifespan)
