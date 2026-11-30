@@ -11,6 +11,7 @@ from starlette.websockets import WebSocketState
 from helpers.config import get_settings
 from controllers.EnrollmentController import EnrollmentController
 from controllers.exceptions import ControllerExceptions
+from enums.ResponseEnums import ResponseEnums
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +50,8 @@ async def enrollment_socket(websocket: WebSocket):
                     data = json.loads(message["text"])
                 except json.JSONDecodeError:
                     await websocket.send_json({
-                        "type": "error",
-                        "message": "Invalid JSON message",
+                        "type": ResponseEnums.ERROR.value,
+                        "message": ResponseEnums.INVALID_JSON.value,
                     })
                     continue
 
@@ -59,8 +60,8 @@ async def enrollment_socket(websocket: WebSocket):
                 if action == "start":
                     if active:
                         await websocket.send_json({
-                            "type": "error",
-                            "message": "Enrollment is already active",
+                            "type": ResponseEnums.ERROR.value,
+                            "message": ResponseEnums.ENROLLMENT_ALREADY_ACTIVE.value,
                         })
                         continue
 
@@ -68,7 +69,7 @@ async def enrollment_socket(websocket: WebSocket):
                     active = True
 
                     await websocket.send_json({
-                        "type": "started",
+                        "type": ResponseEnums.STARTED.value,
                         "required_photos": REQUIRED_PHOTOS,
                         "accepted_count": 0,
                     })
@@ -78,13 +79,13 @@ async def enrollment_socket(websocket: WebSocket):
                     active = False
 
                     await websocket.send_json({
-                        "type": "cancelled",
+                        "type": ResponseEnums.CANCELLED.value,
                     })
 
                 else:
                     await websocket.send_json({
-                        "type": "error",
-                        "message": "Unknown action",
+                        "type": ResponseEnums.ERROR.value,
+                        "message": ResponseEnums.UNKNOWN_ACTION.value,
                     })
 
                 continue
@@ -97,8 +98,8 @@ async def enrollment_socket(websocket: WebSocket):
 
             if not active:
                 await websocket.send_json({
-                    "type": "error",
-                    "message": "Start enrollment first",
+                    "type": ResponseEnums.ERROR.value,
+                    "message": ResponseEnums.START_ENROLLMENT_FIRST.value,
                 })
                 continue
 
@@ -108,7 +109,7 @@ async def enrollment_socket(websocket: WebSocket):
 
                 if image is None or image.size == 0:
                     await websocket.send_json({
-                        "type": "photo_rejected",
+                        "type": ResponseEnums.PHOTO_REJECTED.value,
                         "reason": "Invalid image",
                         "accepted_count": len(accepted_embeddings),
                     })
@@ -121,7 +122,7 @@ async def enrollment_socket(websocket: WebSocket):
 
                 if embedding.size == 0 or not np.all(np.isfinite(embedding)):
                     await websocket.send_json({
-                    "type": "photo_rejected",
+                    "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": "error happened while processing",
                     "accepted_count": len(accepted_embeddings),
                     })
@@ -131,7 +132,7 @@ async def enrollment_socket(websocket: WebSocket):
 
             except ControllerExceptions.NoFaceDetectedError:
                 await websocket.send_json({
-                    "type": "photo_rejected",
+                    "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": "No face detected",
                     "accepted_count": len(accepted_embeddings),
                 })
@@ -139,7 +140,7 @@ async def enrollment_socket(websocket: WebSocket):
 
             except ControllerExceptions.LowQualityFaceError:
                 await websocket.send_json({
-                    "type": "photo_rejected",
+                    "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": "Face quality is too low",
                     "accepted_count": len(accepted_embeddings),
                 })
@@ -151,7 +152,7 @@ async def enrollment_socket(websocket: WebSocket):
             accepted_count = len(accepted_embeddings)
 
             await websocket.send_json({
-                "type": "photo_accepted",
+                "type": ResponseEnums.PHOTO_ACCEPTED.value,
                 "accepted_count": accepted_count,
                 "required_photos": REQUIRED_PHOTOS,
                 "remaining": REQUIRED_PHOTOS - accepted_count,
@@ -164,7 +165,7 @@ async def enrollment_socket(websocket: WebSocket):
                 active = False
 
                 await websocket.send_json({
-                    "type": "completed",
+                    "type": ResponseEnums.COMPLETED.value,
                     "accepted_count": accepted_count,
                     "embedding_dimension": int(avg_embedding.size),
                     "embedding": avg_embedding.tolist(),
@@ -181,5 +182,5 @@ async def enrollment_socket(websocket: WebSocket):
         if websocket.application_state == WebSocketState.CONNECTED:
             await websocket.send_json({
                 "type": "error",
-                "message": "An unexpected server error occurred",
+                "message": ResponseEnums.UNEXPECTED_ERROR.value,
             })
