@@ -17,10 +17,10 @@ logger = logging.getLogger(__name__)
 
 settings = get_settings()
 REQUIRED_PHOTOS = settings.REQUIRED_PHOTOS
+MAX_IMAGE_SIZE = settings.MAX_IMAGE_SIZE
 
 enrollment_router = APIRouter(prefix="/api/v1")
 
-# 200 success, 400 bad request , 500 internal system error
 @enrollment_router.websocket("/ws/enrollment")
 async def enrollment_socket(websocket: WebSocket):
     await websocket.accept()
@@ -102,6 +102,13 @@ async def enrollment_socket(websocket: WebSocket):
                     "message": ResponseEnums.START_ENROLLMENT_FIRST.value,
                 })
                 continue
+            if len(image_bytes) > MAX_IMAGE_SIZE:
+                await websocket.send_json({
+                    "type": ResponseEnums.PHOTO_REJECTED.value,
+                    "reason": "Image is too large",
+                    "accepted_count": len(accepted_embeddings),
+                })
+                continue
 
             try:
                 buffer = np.frombuffer(image_bytes, dtype=np.uint8)
@@ -170,8 +177,9 @@ async def enrollment_socket(websocket: WebSocket):
                     "embedding_dimension": int(avg_embedding.size),
                     "embedding": avg_embedding.tolist(),
                 })
-
-                accepted_embeddings.clear()
+               
+                await websocket.close(code=1000)
+                break
 
     except WebSocketDisconnect:
         logger.info("Enrollment WebSocket disconnected")
@@ -181,6 +189,8 @@ async def enrollment_socket(websocket: WebSocket):
 
         if websocket.application_state == WebSocketState.CONNECTED:
             await websocket.send_json({
-                "type": "error",
+                "type": ResponseEnums.ERROR.value,
                 "message": ResponseEnums.UNEXPECTED_ERROR.value,
             })
+    finally:
+        accepted_embeddings.clear()
