@@ -40,6 +40,7 @@ class Settings(BaseSettings):
 
     REQUIRED_PHOTOS: int = 5
     PERSON_MIN_CONFIDENCE_THRESHOLD: float = 0.6
+    MAX_IMAGE_SIZE : int = 5 * 1024 * 1024
 
 
 
