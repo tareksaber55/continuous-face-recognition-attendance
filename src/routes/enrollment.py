@@ -28,9 +28,9 @@ async def enrollment_socket(websocket: WebSocket):
     app = websocket.app
 
     enroll_controller = EnrollmentController(
-        detection_model=app.detection_model,
-        alignment_model=app.alignment_model,
-        embedding_model=app.embedding_model,
+        detection_model=app.state.detection_model,
+        alignment_model=app.state.alignment_model,
+        embedding_model=app.state.embedding_model,
     )
 
     accepted_embeddings = []
