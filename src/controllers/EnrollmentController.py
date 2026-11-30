@@ -16,9 +16,9 @@ class EnrollmentController(BaseController):
         if not faces:
             raise ControllerExceptions.NoFaceDetectedError()
 
-        best_face = max(faces, key=lambda f: f['score'])
+        best_face = max(faces, key=lambda f: f.score)
 
-        if best_face['score'] < self.settings.PERSON_MIN_CONFIDENCE_THRESHOLD:
+        if best_face.score < self.settings.PERSON_MIN_CONFIDENCE_THRESHOLD:
             raise ControllerExceptions.LowQualityFaceError()
 
         aligned_face = self.alignment_model.align(image,best_face['landmarks'])
