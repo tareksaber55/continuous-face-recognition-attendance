@@ -123,7 +123,14 @@ class ArcFaceProvider:
         """
 
         return self.get_embeddings([image])[0]
-
+    
+    def release_model(self):
+        if self.session is not None:
+            self.session = None
+        self.input_names = None
+        self.output_names = None
+        self.input_shape = None
+        self.output_shape = None
 
             
 
