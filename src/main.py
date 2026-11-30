@@ -5,7 +5,8 @@ from helpers.config import get_settings
 from vision.face_detection.SCRFDProvider import SCRFDProvider
 from vision.face_recognition.ArcFaceProvider import ArcFaceProvider
 from vision.face_alignment.FaceAligner import FaceAligner
-from routes import enrollment
+from routes import enrollment,base
+import onnxruntime as ort
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -56,6 +57,7 @@ async def lifespan(app: FastAPI):
     alignment_model = None
 
     try:
+        ort.preload_dlls()
         detection_model = create_detection_model(settings)
         embedding_model = create_embedding_model(settings)
         alignment_model = FaceAligner()
@@ -70,9 +72,9 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(
             "Failed to initialize or run the application"
         ) from e
-    app.detection_model.release_model()
-    app.embedding_model.release_model()
-    app.alignment_model = None
+    app.state.detection_model.release_model()
+    app.state.embedding_model.release_model()
+    app.state.alignment_model = None
 
     
 
@@ -80,3 +82,4 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 app.include_router(enrollment.enrollment_router)
+app.include_router(base.base_router)
