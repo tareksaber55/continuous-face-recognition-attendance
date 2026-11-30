@@ -12,3 +12,4 @@ class ResponseEnums(Enum):
     COMPLETED = 'completed'
     UNEXPECTED_ERROR = 'unexpected_error'
     START_ENROLLMENT_FIRST = 'start_enrollment_first'
+    SERVER_IS_BUSY = 'server_is_busy'
