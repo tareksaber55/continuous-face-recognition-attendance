@@ -7,7 +7,7 @@ from vision.face_recognition.ArcFaceProvider import ArcFaceProvider
 from vision.face_alignment.FaceAligner import FaceAligner
 from routes import enrollment,base
 import onnxruntime as ort
-
+import asyncio
 
 BASE_DIR = Path(__file__).resolve().parent
 WEIGHTS_DIR = BASE_DIR / "weights"
@@ -65,7 +65,9 @@ async def lifespan(app: FastAPI):
         app.state.detection_model = detection_model
         app.state.embedding_model = embedding_model
         app.state.alignment_model = alignment_model
-
+        app.state.enrollment_semaphore = asyncio.Semaphore(
+            settings.MAX_ENROLLMENT_CONNECTIONS
+        )
         yield
 
     except Exception as e:
