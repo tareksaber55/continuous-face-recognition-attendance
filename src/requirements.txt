@@ -2,3 +2,6 @@ onnx==1.23.2
 onnxruntime-gpu[cuda,cudnn]>=1.24,<1.27
 nvidia-cudnn-cu12==9.10.2.21
 opencv-python==5.1.0.95
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic-settings==2.16.3
