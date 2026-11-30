@@ -16,14 +16,11 @@ from .enums.ResponseEnums import ResponseEnums
 logger = logging.getLogger(__name__)
 
 settings = get_settings()
-REQUIRED_PHOTOS = settings.REQUIRED_PHOTOS
-MAX_IMAGE_SIZE = settings.MAX_IMAGE_SIZE
 
 enrollment_router = APIRouter(prefix="/api/v1")
 
 @enrollment_router.websocket("/ws/enrollment")
 async def enrollment_socket(websocket: WebSocket):
-    await websocket.accept()
 
     # Access the application models through the WebSocket.
     app = websocket.app
@@ -37,10 +34,48 @@ async def enrollment_socket(websocket: WebSocket):
     accepted_embeddings = []
     active = False
 
+    
+    session_start_time = None
+    last_image_time = None
+    semaphore = app.state.enrollment_semaphore
     try:
-        while True:
-            message = await websocket.receive()
+        await asyncio.wait_for(
+            semaphore.acquire(),
+            timeout=2.0,
+        )
+    except asyncio.TimeoutError:
+        await websocket.close(
+            code=1013,
+            reason=ResponseEnums.SERVER_IS_BUSY.value,
+        )
+        return
+    await websocket.accept()
+    try:
+        while True:                        
+            now = asyncio.get_running_loop().time()
+            if session_start_time is None:
+                session_start_time = now
 
+            # Maximum WebSocket lifetime
+            if now - session_start_time >= settings.MAX_SESSION_DURATION:
+                await websocket.send_json({
+                    "type": ResponseEnums.ERROR.value,
+                    "message": "Enrollment session expired",
+                })
+
+                await websocket.close(code=1000)
+                break
+            
+            
+            try:
+                message = await asyncio.wait_for(
+                    websocket.receive(),
+                    timeout=settings.MESSAGE_TIME_OUT,
+                )
+
+            except asyncio.TimeoutError:
+                continue
+            
             if message.get('type') == "websocket.disconnect":
                 logger.info("Enrollment WebSocket disconnected")
                 break
@@ -48,7 +83,10 @@ async def enrollment_socket(websocket: WebSocket):
             if message.get("text") is not None:
                 try:
                     data = json.loads(message["text"])
-                except json.JSONDecodeError:
+                    if not isinstance(data, dict):
+                        raise ValueError("Expected a JSON object")
+
+                except (json.JSONDecodeError, ValueError): 
                     await websocket.send_json({
                         "type": ResponseEnums.ERROR.value,
                         "message": ResponseEnums.INVALID_JSON.value,
@@ -70,13 +108,14 @@ async def enrollment_socket(websocket: WebSocket):
 
                     await websocket.send_json({
                         "type": ResponseEnums.STARTED.value,
-                        "required_photos": REQUIRED_PHOTOS,
+                        "required_photos": settings.REQUIRED_PHOTOS,
                         "accepted_count": 0,
                     })
 
                 elif action == "cancel":
                     accepted_embeddings.clear()
                     active = False
+                    last_image_time = None
 
                     await websocket.send_json({
                         "type": ResponseEnums.CANCELLED.value,
@@ -102,7 +141,7 @@ async def enrollment_socket(websocket: WebSocket):
                     "message": ResponseEnums.START_ENROLLMENT_FIRST.value,
                 })
                 continue
-            if len(image_bytes) > MAX_IMAGE_SIZE:
+            if len(image_bytes) > settings.MAX_IMAGE_SIZE:
                 await websocket.send_json({
                     "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": "Image is too large",
@@ -110,6 +149,21 @@ async def enrollment_socket(websocket: WebSocket):
                 })
                 continue
 
+            now = asyncio.get_running_loop().time()
+
+            if (
+                last_image_time is not None
+                and now - last_image_time < settings.MIN_IMAGE_INTERVAL
+            ):
+                await websocket.send_json({
+                    "type": ResponseEnums.PHOTO_REJECTED.value,
+                    "reason": "Please wait before sending another image",
+                    "accepted_count": len(accepted_embeddings),
+                })
+                continue
+
+            last_image_time = now
+            
             try:
                 buffer = np.frombuffer(image_bytes, dtype=np.uint8)
                 image = cv2.imdecode(buffer, cv2.IMREAD_COLOR)
@@ -161,15 +215,14 @@ async def enrollment_socket(websocket: WebSocket):
             await websocket.send_json({
                 "type": ResponseEnums.PHOTO_ACCEPTED.value,
                 "accepted_count": accepted_count,
-                "required_photos": REQUIRED_PHOTOS,
-                "remaining": REQUIRED_PHOTOS - accepted_count,
+                "required_photos": settings.REQUIRED_PHOTOS,
+                "remaining": settings.REQUIRED_PHOTOS - accepted_count,
             })
 
             # Complete enrollment
-            if accepted_count >= REQUIRED_PHOTOS:
+            if accepted_count >= settings.REQUIRED_PHOTOS:
                 
                 avg_embedding = enroll_controller.average_embeddings(embeddings=accepted_embeddings)
-                active = False
 
                 await websocket.send_json({
                     "type": ResponseEnums.COMPLETED.value,
@@ -194,3 +247,4 @@ async def enrollment_socket(websocket: WebSocket):
             })
     finally:
         accepted_embeddings.clear()
+        semaphore.release()
