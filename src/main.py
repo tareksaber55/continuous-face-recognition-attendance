@@ -9,6 +9,7 @@ from vision.face_quality_assesment.FaceQualityAssessment import FaceQualityAsses
 from routes import enrollment,base
 import onnxruntime as ort
 import asyncio
+import logging
 
 BASE_DIR = Path(__file__).resolve().parent
 WEIGHTS_DIR = BASE_DIR / "weights"
@@ -71,6 +72,8 @@ async def lifespan(app: FastAPI):
         app.state.enrollment_semaphore = asyncio.Semaphore(
             settings.MAX_ENROLLMENT_CONNECTIONS
         )
+        logging.basicConfig(level=logging.INFO)
+
         yield
 
     except Exception as e:
