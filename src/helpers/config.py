@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     MAX_ENROLLMENT_CONNECTIONS:int = 10
     MESSAGE_TIME_OUT:float = 50.0
     ENROLLMENT_ACQUIRING_TIME_OUT:float = 5.0
+
+    ################# FaceQualityAssesment ##################
+    MIN_BLUR_SCORE:float=80.0
+    MIN_BRIGHTNESS:float= 40.0
+    MAX_BRIGHTNESS:float= 220.0
+    MIN_FACE_WIDTH:float= 80
+    MIN_FACE_HEIGHT:float= 80
+    MAX_YAW:float= 25.0
+    MAX_PITCH:float= 20.0
+
 '''
 @lru_cache is a Python decorator that stores the result of a function 
 so Python doesn't have to execute it again when called with the same arguments.
