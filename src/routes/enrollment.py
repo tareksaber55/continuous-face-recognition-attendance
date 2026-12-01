@@ -41,7 +41,7 @@ async def enrollment_socket(websocket: WebSocket):
     try:
         await asyncio.wait_for(
             semaphore.acquire(),
-            timeout=2.0,
+            timeout=settings.ENROLLMENT_ACQUIRING_TIME_OUT,
         )
     except asyncio.TimeoutError:
         await websocket.close(
@@ -60,7 +60,7 @@ async def enrollment_socket(websocket: WebSocket):
             if now - session_start_time >= settings.MAX_SESSION_DURATION:
                 await websocket.send_json({
                     "type": ResponseEnums.ERROR.value,
-                    "message": "Enrollment session expired",
+                    "message": ResponseEnums.ENROLLMENT_SESSION_EXPIRED.value,
                 })
 
                 await websocket.close(code=1000)
