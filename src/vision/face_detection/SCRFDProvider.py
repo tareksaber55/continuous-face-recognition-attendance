@@ -6,7 +6,14 @@ import cv2
 from utils.nms import nms
 from utils.draw_shapes import draw_bbox
 from pathlib import Path
-from .Detection import Detection
+from dataclasses import dataclass
+
+@dataclass
+class Detection:
+    bbox: np.ndarray
+    score: float
+    landmarks: np.ndarray
+
 
 class SCRFDProvider:
     def __init__(
