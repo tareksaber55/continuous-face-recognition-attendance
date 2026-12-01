@@ -15,13 +15,15 @@ class EnrollmentController(BaseController):
         faces = self.detection_model.detect_faces(image)
         if not faces:
             raise ControllerExceptions.NoFaceDetectedError()
+        if len(faces) > 1:
+            raise ControllerExceptions.MultipleFacesError()
 
-        best_face = max(faces, key=lambda f: f.score)
+        face = faces[0]
 
-        if best_face.score < self.settings.PERSON_MIN_CONFIDENCE_THRESHOLD:
+        if face.score < self.settings.PERSON_MIN_CONFIDENCE_THRESHOLD:
             raise ControllerExceptions.LowQualityFaceError()
 
-        aligned_face = self.alignment_model.align(image,best_face.landmarks)
+        aligned_face = self.alignment_model.align(image,face.landmarks)
     
         embeddings = self.embedding_model.get_embedding(aligned_face)
 
