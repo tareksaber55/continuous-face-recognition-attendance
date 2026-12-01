@@ -5,6 +5,7 @@ from helpers.config import get_settings
 from vision.face_detection.SCRFDProvider import SCRFDProvider
 from vision.face_recognition.ArcFaceProvider import ArcFaceProvider
 from vision.face_alignment.FaceAligner import FaceAligner
+from vision.face_quality_assesment.FaceQualityAssessment import FaceQualityAssessment
 from routes import enrollment,base
 import onnxruntime as ort
 import asyncio
@@ -61,10 +62,12 @@ async def lifespan(app: FastAPI):
         detection_model = create_detection_model(settings)
         embedding_model = create_embedding_model(settings)
         alignment_model = FaceAligner()
+        face_quality_model = FaceQualityAssessment(config=settings)
 
         app.state.detection_model = detection_model
         app.state.embedding_model = embedding_model
         app.state.alignment_model = alignment_model
+        app.state.face_quality_model = face_quality_model
         app.state.enrollment_semaphore = asyncio.Semaphore(
             settings.MAX_ENROLLMENT_CONNECTIONS
         )
