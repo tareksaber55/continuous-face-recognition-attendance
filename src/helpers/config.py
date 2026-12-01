@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     MIN_IMAGE_INTERVAL:float = 0.5  # seconds
     MAX_ENROLLMENT_CONNECTIONS:int = 10
     MESSAGE_TIME_OUT:float = 50.0
-
+    ENROLLMENT_ACQUIRING_TIME_OUT:float = 5.0
 '''
 @lru_cache is a Python decorator that stores the result of a function 
 so Python doesn't have to execute it again when called with the same arguments.
