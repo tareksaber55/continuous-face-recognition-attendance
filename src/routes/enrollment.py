@@ -29,6 +29,7 @@ async def enrollment_socket(websocket: WebSocket):
         detection_model=app.state.detection_model,
         alignment_model=app.state.alignment_model,
         embedding_model=app.state.embedding_model,
+        face_quality_model=app.state.face_quality_model
     )
 
     accepted_embeddings = []
@@ -199,10 +200,10 @@ async def enrollment_socket(websocket: WebSocket):
                 })
                 continue
 
-            except ControllerExceptions.LowQualityFaceError:
+            except ControllerExceptions.LowQualityFaceError as e:
                 await websocket.send_json({
                     "type": ResponseEnums.PHOTO_REJECTED.value,
-                    "reason": "Face quality is too low",
+                    "reason": f"{e.reasons}",
                     "accepted_count": len(accepted_embeddings),
                 })
                 continue
