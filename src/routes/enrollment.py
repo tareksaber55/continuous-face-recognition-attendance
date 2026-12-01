@@ -144,7 +144,7 @@ async def enrollment_socket(websocket: WebSocket):
             if len(image_bytes) > settings.MAX_IMAGE_SIZE:
                 await websocket.send_json({
                     "type": ResponseEnums.PHOTO_REJECTED.value,
-                    "reason": "Image is too large",
+                    "reason": f"Image is too large, max image size is {settings.MAX_IMAGE_SIZE//1024*1024}MB",
                     "accepted_count": len(accepted_embeddings),
                 })
                 continue
