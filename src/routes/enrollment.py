@@ -207,6 +207,13 @@ async def enrollment_socket(websocket: WebSocket):
                 })
                 continue
 
+            except ControllerExceptions.MultipleFacesError:
+                await websocket.send_json({
+                    "type": ResponseEnums.PHOTO_REJECTED.value,
+                    "reason": "the image has multiple faces, one face needed in the image",
+                    "accepted_count": len(accepted_embeddings),
+                })
+                continue
 
 
             # Report accepted image
