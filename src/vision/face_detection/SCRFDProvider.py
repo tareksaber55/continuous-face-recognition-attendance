@@ -270,7 +270,7 @@ if __name__ == "__main__":
 
     print(f"Detected {len(detections)} faces")
 
-    assets_path = Path(__file__).parents[4] / "assets"
+    assets_path = Path(__file__).parents[2] / "assets"
 
     bbox_output_path = assets_path / (
         f"{model_name}_confidence_{model.confidence_threshold}"
