@@ -57,7 +57,9 @@ class Settings(BaseSettings):
     MAX_PITCH:float= 20.0
 
     ################# Cameras ##################
-    ALLOWED_CAMERAS_LITERAL:list[str] = ["laptop"]
+    CAMERA_REGISTRY: dict[str, int | str] = {
+    "laptop": 0
+    }
 
 
 
