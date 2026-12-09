@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     MAX_YAW:float= 25.0
     MAX_PITCH:float= 20.0
 
+    ################# Cameras ##################
+    ALLOWED_CAMERAS_LITERAL:list[str] = ["laptop"]
+
+
+
+
 '''
 @lru_cache is a Python decorator that stores the result of a function 
 so Python doesn't have to execute it again when called with the same arguments.
