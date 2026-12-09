@@ -11,7 +11,7 @@ from starlette.websockets import WebSocketState
 from helpers.config import get_settings
 from controllers.EnrollmentController import EnrollmentController
 from controllers.exceptions import ControllerExceptions
-from .enums.ResponseEnums import ResponseEnums
+from enums.ResponseEnums import ResponseEnums
 
 logger = logging.getLogger(__name__)
 
