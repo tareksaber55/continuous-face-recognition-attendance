@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketState
 
 from helpers.config import get_settings
 from controllers.EnrollmentController import EnrollmentController
-from controllers.exceptions import ControllerExceptions
+from exceptions import EnrollmentExceptions
 from enums.ResponseEnums import ResponseEnums
 
 logger = logging.getLogger(__name__)
@@ -192,7 +192,7 @@ async def enrollment_socket(websocket: WebSocket):
 
                 accepted_embeddings.append(embedding)
 
-            except ControllerExceptions.NoFaceDetectedError:
+            except EnrollmentExceptions.NoFaceDetectedError:
                 await websocket.send_json({
                     "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": "No face detected",
@@ -200,7 +200,7 @@ async def enrollment_socket(websocket: WebSocket):
                 })
                 continue
 
-            except ControllerExceptions.LowQualityFaceError as e:
+            except EnrollmentExceptions.LowQualityFaceError as e:
                 await websocket.send_json({
                     "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": f"{e.reasons}",
@@ -208,7 +208,7 @@ async def enrollment_socket(websocket: WebSocket):
                 })
                 continue
 
-            except ControllerExceptions.MultipleFacesError:
+            except EnrollmentExceptions.MultipleFacesError:
                 await websocket.send_json({
                     "type": ResponseEnums.PHOTO_REJECTED.value,
                     "reason": "the image has multiple faces, one face needed in the image",
