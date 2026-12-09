@@ -1,6 +1,6 @@
 import numpy as np
 from .BaseController import BaseController
-from .exceptions import ControllerExceptions
+from exceptions import EnrollmentExceptions
 
 class EnrollmentController(BaseController):
     def __init__(self, detection_model, alignment_model, embedding_model, face_quality_model):
@@ -15,9 +15,9 @@ class EnrollmentController(BaseController):
         
         faces = self.detection_model.detect_faces(image)
         if not faces:
-            raise ControllerExceptions.NoFaceDetectedError()
+            raise EnrollmentExceptions.NoFaceDetectedError()
         if len(faces) > 1:
-            raise ControllerExceptions.MultipleFacesError()
+            raise EnrollmentExceptions.MultipleFacesError()
 
         face = faces[0]
 
@@ -28,7 +28,7 @@ class EnrollmentController(BaseController):
         face_quality_result = self.face_quality_model.assess(face_image=aligned_face)
         if not(face.score >= self.settings.PERSON_MIN_CONFIDENCE_THRESHOLD and 
                face_quality_result.is_acceptable):
-            raise ControllerExceptions.LowQualityFaceError(face_quality_result.reasons)
+            raise EnrollmentExceptions.LowQualityFaceError(face_quality_result.reasons)
 
         embeddings = self.embedding_model.get_embedding(aligned_face)
 
