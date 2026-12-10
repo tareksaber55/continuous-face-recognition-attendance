@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     "laptop": 0
     }
 
+    ################# Cameras ##################
+    EMBEDDINGS_DIM: int = 512
+
 
 
 
