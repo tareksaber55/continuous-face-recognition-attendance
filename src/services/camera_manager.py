@@ -61,6 +61,63 @@ class CameraManager:
         return queue  
 
     async def unsubscribe(self, camera_id: str, queue):
-        pass
 
+        async with self.lock:
 
+            source = self.sources.get(camera_id)
+
+            if source is None:
+                return
+
+            source.subscribers.discard(queue)
+
+            if not source.subscribers:
+
+                self.sources.pop(camera_id, None)
+
+                source.task.cancel()
+
+                await asyncio.gather(
+                    source.task,
+                    return_exceptions=True
+                )
+
+                await asyncio.to_thread(
+                    source.capture.release
+                )
+
+                logger.info(f"Camera {camera_id} released")
+    
+    async def _capture_loop(self, source: CameraSource):
+
+        try:
+
+            while True:
+
+                success, frame = await asyncio.to_thread(
+                    source.capture.read
+                )
+
+                if not success:
+                    logger.warning(f"Failed to read camera {source.camera_id}")
+                    await asyncio.sleep(0.05)
+                    continue
+
+                for queue in list(source.subscribers):
+
+                    if queue.full():
+                        try:
+                            queue.get_nowait()
+                        except asyncio.QueueEmpty:
+                            pass
+
+                    try:
+                        queue.put_nowait(frame.copy())
+                    except asyncio.QueueFull:
+                        pass
+
+        except asyncio.CancelledError:
+            raise
+
+        except Exception:
+            logger.exception(f"Camera capture error: {source.camera_id}")
