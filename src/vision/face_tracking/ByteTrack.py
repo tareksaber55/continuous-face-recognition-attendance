@@ -31,7 +31,7 @@ class ByteTracker:
 
         self.tracked_stracks = []
         self.lost_stracks = []
-        # Tracks removed during the LAST update only (not an ever-growing list).
+        # Tracks removed during the LAST update only
         self.removed_stracks = []
 
     @staticmethod
