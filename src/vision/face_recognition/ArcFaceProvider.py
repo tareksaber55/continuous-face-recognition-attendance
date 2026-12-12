@@ -69,6 +69,7 @@ class ArcFaceProvider:
         """
         Convert aligned BGR images into ArcFace input blobs.
         """
+        images = list(images)
         if not images:
             raise ValueError("Images cannot be empty.")
         for image in images:
@@ -108,7 +109,7 @@ class ArcFaceProvider:
         embeddings = np.asarray(
             embeddings,
             dtype=np.float32
-        ).reshape(len(images),-1)
+        ).reshape(blob.shape[0],-1)
         
         if embeddings.shape[1] != self.EMBEDDING_SIZE:
             raise RuntimeError(
@@ -147,12 +148,3 @@ if __name__ == '__main__':
     # outputs
     embeddings = recognition_model.get_embedding(image)
     print(embeddings)
-
-            
-
-
-
-            
-
-
-
