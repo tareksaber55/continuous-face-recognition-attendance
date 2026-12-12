@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     ################# Cameras ##################
     EMBEDDINGS_DIM: int = 512
 
+    ################# Recognition ##################
+    RECOGNITION_INTERVAL_PER_TRACK:int = 10
+    RECOGNITION_THRESHOLD:float = 0.4
 
 
 
