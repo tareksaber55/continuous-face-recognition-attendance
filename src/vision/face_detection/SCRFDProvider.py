@@ -83,7 +83,8 @@ class SCRFDProvider:
         return np.repeat(centers, self.num_anchors, axis=0)
 
 
-    def detect_faces(self, image: np.ndarray):
+    def detect(self, image: np.ndarray):
+        """Fast path: returns arrays (bboxes (N,4), scores (N,), landmarks (N,5,2))."""
         blob, scale, (pad_x, pad_y), (original_width, original_height) = (
             self._preprocess_image(image)
         )
@@ -97,6 +98,13 @@ class SCRFDProvider:
             "original_height": original_height,
         }
         return self._postprocess_detections(detections, meta)
+
+    def detect_faces(self, image: np.ndarray):
+        bboxes, scores, landmarks = self.detect(image)
+        return [
+            Detection(bbox=b, score=float(s), landmarks=l)
+            for b, s, l in zip(bboxes, scores, landmarks)
+        ]
 
     def _preprocess_image(self, image: np.ndarray):
         """Letterbox to input_size, BGR->RGB, (x - 127.5) / 128, NCHW float32."""
@@ -191,7 +199,11 @@ class SCRFDProvider:
     def _postprocess_detections(self, detections: np.ndarray, meta: dict):
         """NMS, map back to original image coordinates, clip, format."""
         if len(detections) == 0:
-            return []
+            return (
+                np.empty((0, 4), np.float32),
+                np.empty((0,), np.float32),
+                np.empty((0, 5, 2), np.float32),
+            )
 
         bboxes = detections[:, :4]
         scores = detections[:, 4]
@@ -211,10 +223,7 @@ class SCRFDProvider:
         bboxes = bboxes.reshape(-1, 4)
         landmarks = ((landmarks - pad) / meta["scale"]).clip(0, max_xy)
 
-        return [
-            Detection(bbox=b,score=s,landmarks=l)
-            for b, s, l in zip(bboxes.tolist(), scores.tolist(), landmarks.tolist())
-        ]
+        return bboxes, scores, landmarks
 
 if __name__ == "__main__":
     model_name = "scrfd_10g_bnkps.onnx"
