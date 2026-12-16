@@ -39,12 +39,12 @@ class SessionController(BaseController):
         self.track_id_to_student: dict[int, tuple[str, float]] = {}
         # track_id -> last frame a recognition was attempted
         self.track_last_attempt: dict[int, int] = {}
-        # Attendance is stored by student ID, not track ID.
-        self.attendance: set = set()
 
     def process_frame(self, frame: np.ndarray):
         if not isinstance(frame, np.ndarray) or frame.size == 0:
             raise ValueError("Invalid or empty frame")
+        
+        frame_attendance = set()
 
         # 1. Detect (arrays: (N,4), (N,), (N,5,2)).
         bboxes, scores, landmarks = self.detection_model.detect(frame)
@@ -67,13 +67,10 @@ class SessionController(BaseController):
         todo = self._select_for_recognition(track_ids, frame_no)
         if todo.size:
             self._recognize(
-                frame, track_ids[todo], landmarks[det_idx[todo]], frame_no
+                frame, track_ids[todo], landmarks[det_idx[todo]], frame_no,frame_attendance
             )
-
-        # 7. Build output.
-        results = list(self.attendance)
         
-        return results
+        return frame_attendance,frame_no
 
     def _select_for_recognition(self, track_ids, frame_no):
         '''
@@ -92,7 +89,7 @@ class SessionController(BaseController):
 
         return idx
 
-    def _recognize(self, frame, track_ids, landmarks, frame_no):
+    def _recognize(self, frame, track_ids, landmarks, frame_no,frame_attendance):
         for tid in track_ids.tolist():
             self.track_last_attempt[tid] = frame_no
 
@@ -112,18 +109,14 @@ class SessionController(BaseController):
         ):
             sid = self.student_ids[b].item()
             self.track_id_to_student[tid] = (sid, s)
-            self.attendance.add(sid)
+            frame_attendance.add(sid)
 
     def _forget_removed_tracks(self):
         for track in self.tracker.removed_stracks:
             self.track_id_to_student.pop(track.track_id, None)
             self.track_last_attempt.pop(track.track_id, None)
 
-    def get_attendance(self) -> list:
-        return sorted(self.attendance)
-
     def reset(self):
         self.tracker.reset()
         self.track_id_to_student.clear()
         self.track_last_attempt.clear()
-        self.attendance.clear()
