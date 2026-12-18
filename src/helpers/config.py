@@ -30,10 +30,10 @@ class Settings(BaseSettings):
     # ################ BYTE TRACK ################
 
     TRACK_THRESHOLD: float = 0.5
-    LOW_TRACK_THRESHOLD: float = 0.29
+    LOW_TRACK_THRESHOLD: float = 0.35
     MATCH_THRESHOLD: float = 0.8
     TRACK_BUFFER: int = 30
-    FRAME_RATE: int = 30
+    FRAME_RATE: int = 5
     BYTETRACK_MOT20: bool = False
 
     # ################ ENROLLMENT ################
@@ -60,13 +60,18 @@ class Settings(BaseSettings):
     CAMERA_REGISTRY: dict[str, int | str] = {
     "laptop": 0
     }
+    QUEUE_SIZE: int = 5
 
-    ################# Cameras ##################
-    EMBEDDINGS_DIM: int = 512
-
+    
     ################# Recognition ##################
     RECOGNITION_INTERVAL_PER_TRACK:int = 10
     RECOGNITION_THRESHOLD:float = 0.4
+    EMBEDDINGS_DIM: int = 512
+
+
+    ################# Attendance ##################
+    # A student is counted at most once per window, no matter how many cameras see them.
+    ATTENDANCE_WINDOW_SECONDS: float = 1.0
 
 
 
