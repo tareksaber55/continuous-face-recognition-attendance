@@ -1,12 +1,15 @@
 import asyncio
 import logging
-import uuid
+import time
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from enums.ProcessingEnums import ProcessingEnums
+from controllers.CourseRecognitionController import CourseRecognitionController
+from helpers.config import get_settings
 
 logger = logging.getLogger(__name__)
+settings = get_settings()
 
 
 @dataclass
@@ -27,25 +30,26 @@ class SessionRecord:
 
     task: asyncio.Task | None = None
 
+    # student_id -> number of time windows the student was seen in (any camera)
     students_attendance: dict[str, int] = field(default_factory=dict)
 
-    frames: dict[str,set] = field(default_factory=dict)
+    # student_id -> index of the last time window in which they were counted
+    last_counted_window: dict[str, int] = field(default_factory=dict)
 
-    controllers: dict = field(default_factory=dict)
+    # camera_id -> CourseRecognitionController (course database + track->student map)
+    recognizers: dict = field(default_factory=dict)
 
 
 class SessionManager:
 
     def __init__(
         self,
-        camera_manager,
+        camera_pipeline_manager,
         course_database_manager,
-        controller_factory
     ):
 
-        self.camera_manager = camera_manager
+        self.camera_pipeline_manager = camera_pipeline_manager
         self.course_database_manager = course_database_manager
-        self.controller_factory = controller_factory
 
         self.sessions = {}
 
@@ -80,11 +84,12 @@ class SessionManager:
             camera_ids=camera_ids
         )
 
-        # One independent controller per camera.
+        # One lightweight recognizer per camera (track ids are camera-specific).
+        # The heavy detect/track/embed work is shared and lives in the camera pipeline.
         for camera_id in camera_ids:
 
-            session.controllers[camera_id] = (
-                self.controller_factory(course_database)
+            session.recognizers[camera_id] = (
+                CourseRecognitionController(course_database)
             )
 
         async with self.lock:
@@ -111,11 +116,12 @@ class SessionManager:
 
         try:
 
-            # Subscribe to all requested cameras.
+            # Subscribe to the shared pipeline of every requested camera.
             for camera_id in session.camera_ids:
 
-                queue = await self.camera_manager.subscribe(
-                    camera_id
+                queue = await self.camera_pipeline_manager.subscribe(
+                    camera_id,
+                    session.recognizers[camera_id]
                 )
 
                 subscriptions[camera_id] = queue
@@ -167,8 +173,11 @@ class SessionManager:
             if camera_tasks:
                 await asyncio.gather(*camera_tasks, return_exceptions=True)
 
-            for camera_id, queue in subscriptions.items():
-                await self.camera_manager.unsubscribe(camera_id, queue)
+            for camera_id in subscriptions:
+                await self.camera_pipeline_manager.unsubscribe(
+                    camera_id,
+                    session.recognizers[camera_id]
+                )
 
             if session.status != ProcessingEnums.SESSION_FAILED_STATUS.value:
                 session.status = ProcessingEnums.SESSION_STOPPED_STATUS.value
@@ -177,6 +186,7 @@ class SessionManager:
                 "Session %s stopped",
                 session.session_id
             )
+
     async def _process_camera(
         self,
         session: SessionRecord,
@@ -184,14 +194,12 @@ class SessionManager:
         queue: asyncio.Queue
     ):
 
-        controller = session.controllers[camera_id]
-
         try:
 
             while not session.stop_event.is_set():
 
                 try:
-                    frame = await asyncio.wait_for(
+                    item = await asyncio.wait_for(
                         queue.get(),
                         timeout=1.0
                     )
@@ -199,20 +207,11 @@ class SessionManager:
                 except asyncio.TimeoutError:
                     continue
 
-                results,frame_no = await asyncio.to_thread(
-                    controller.process_frame,
-                    frame
-                )
-                if results is not None:
-                    if not session.frames.get(frame_no):
-                        session.frames[frame_no] = set()
-                    for student_id in results:
-                        if session.frames.get(student_id):
-                            continue
-                        if not session.students_attendance.get(student_id):
-                            session.students_attendance[student_id] = 1
-                        else:
-                            session.students_attendance[student_id] += 1
+                # The camera pipeline reports its own crash through the queue.
+                if isinstance(item, Exception):
+                    raise item
+
+                self._count_attendance(session, item.student_ids)
 
         except asyncio.CancelledError:
             raise
@@ -229,10 +228,29 @@ class SessionManager:
                 f"Processing failed for camera {camera_id}"
             )
 
-            session.status = "failed"
+            session.status = ProcessingEnums.SESSION_FAILED_STATUS.value
             session.stop_event.set()
 
             raise
+
+    @staticmethod
+    def _count_attendance(session: SessionRecord, student_ids):
+        """
+        Cameras are not frame-synchronized, so de-duplicate by wall-clock time:
+        a student is counted at most once per ATTENDANCE_WINDOW_SECONDS across
+        ALL cameras of the session. No awaits here, so the check-and-set is
+        atomic with respect to the other camera tasks.
+        """
+        window = int(time.monotonic() / settings.ATTENDANCE_WINDOW_SECONDS)
+
+        for student_id in student_ids:
+            if session.last_counted_window.get(student_id) == window:
+                continue
+
+            session.last_counted_window[student_id] = window
+            session.students_attendance[student_id] = (
+                session.students_attendance.get(student_id, 0) + 1
+            )
 
     async def stop_session(self, session_id: str):
 
@@ -243,7 +261,10 @@ class SessionManager:
             if session is None:
                 return None
 
-            if session.status in ("stopped", "failed"):
+            if session.status in (
+                ProcessingEnums.SESSION_STOPPED_STATUS.value,
+                ProcessingEnums.SESSION_FAILED_STATUS.value,
+            ):
                 return session
 
             session.stop_event.set()
