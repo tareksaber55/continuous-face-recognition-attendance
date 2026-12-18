@@ -34,7 +34,7 @@ class SessionRecord:
     students_attendance: dict[str, int] = field(default_factory=dict)
 
     # student_id -> index of the last time window in which they were counted
-    last_counted_window: dict[str, int] = field(default_factory=dict)
+    last_counted_time: dict[str, int] = field(default_factory=dict)
 
     # camera_id -> CourseRecognitionController (course database + track->student map)
     recognizers: dict = field(default_factory=dict)
@@ -241,13 +241,15 @@ class SessionManager:
         ALL cameras of the session. No awaits here, so the check-and-set is
         atomic with respect to the other camera tasks.
         """
-        window = int(time.monotonic() / settings.ATTENDANCE_WINDOW_SECONDS)
+        now = time.monotonic()
 
         for student_id in student_ids:
-            if session.last_counted_window.get(student_id) == window:
-                continue
-
-            session.last_counted_window[student_id] = window
+            last_counted = session.last_counted_time.get(student_id)
+            if last_counted is not None:
+                elapsed = now - last_counted
+                if elapsed <= settings.ATTENDANCE_WINDOW_SECONDS:
+                    continue
+            session.last_counted_time[student_id] = now
             session.students_attendance[student_id] = (
                 session.students_attendance.get(student_id, 0) + 1
             )
