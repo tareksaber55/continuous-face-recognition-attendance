@@ -48,17 +48,29 @@ class CameraManager:
                     raise RuntimeError(
                         f"Could not open camera: {camera_id}"
                     )
+
+                await asyncio.to_thread(
+                    capture.set,
+                    cv2.CAP_PROP_FPS,
+                    settings.FRAME_RATE
+                )
+                actual_fps = capture.get(cv2.CAP_PROP_FPS)
+
+                logger.info(
+                    f"Camera {camera_id}: requested FPS={settings.FRAME_RATE}, "
+                    f"reported FPS={actual_fps}"
+                )
                 source.capture = capture
                 self.sources[camera_id] = source
                 # returns immediately, loop runs in background
                 source.task = asyncio.create_task(
                     self._capture_loop(source)
                 )
-        queue = asyncio.Queue(maxsize=1)    
+        queue = asyncio.Queue(maxsize=settings.QUEUE_SIZE)
         # registers the queue in a set.
         # The capture loop iterates over this set and pushes each new frame to every subscriber.
         source.subscribers.add(queue)
-        return queue  
+        return queue
 
     async def unsubscribe(self, camera_id: str, queue):
 
