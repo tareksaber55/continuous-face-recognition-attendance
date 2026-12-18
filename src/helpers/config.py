@@ -60,7 +60,7 @@ class Settings(BaseSettings):
     CAMERA_REGISTRY: dict[str, int | str] = {
     "laptop": 0
     }
-    QUEUE_SIZE: int = 5
+    QUEUE_SIZE: int = 10
 
     
     ################# Recognition ##################
