@@ -76,7 +76,7 @@ class Settings(BaseSettings):
     BACKEND_API_KEY: str | None = None
     BACKEND_TIMEOUT: float = 30.0  # seconds
     BACKEND_MAX_RETRIES: int = 3  # total attempts
-    COURSE_CACHE_DIR: str = "src/database/cashed"
+    COURSE_CACHE_DIR: str = "cashed_database"
 
     ################# Attendance ##################
     # A student is counted at most once per window, no matter how many cameras see them.

@@ -6,13 +6,14 @@ from helpers.config import get_settings
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+SRC_DIR = Path(__file__).resolve().parent.parent
 
 class CourseDatabaseManager:
 
-    def __init__(self, backend_client, cache_dir = "database/cashed"):
+    def __init__(self, backend_client, cache_dir = "cashed_database"):
 
         self.backend_client = backend_client
-        self.cache_dir = Path(cache_dir)
+        self.cache_dir = SRC_DIR / cache_dir
 
         self.cache_dir.mkdir(
             parents=True,
