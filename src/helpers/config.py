@@ -69,9 +69,18 @@ class Settings(BaseSettings):
     EMBEDDINGS_DIM: int = 512
 
 
+    ################# Backend ##################
+    BACKEND_BASE_URL: str = "http://localhost:5000"
+    # {course_id} is replaced with the requested course
+    BACKEND_COURSE_DATABASE_PATH: str = "/api/v1/courses/{course_id}/embeddings"
+    BACKEND_API_KEY: str | None = None
+    BACKEND_TIMEOUT: float = 30.0  # seconds
+    BACKEND_MAX_RETRIES: int = 3  # total attempts
+    COURSE_CACHE_DIR: str = "src/database/cashed"
+
     ################# Attendance ##################
     # A student is counted at most once per window, no matter how many cameras see them.
-    ATTENDANCE_WINDOW_SECONDS: float = 1.0
+    ATTENDANCE_WINDOW_SECONDS: float = 60.0
 
 
 
