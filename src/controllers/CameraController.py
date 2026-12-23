@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from vision.face_tracking.ByteTrack import ByteTracker
+from vision import ByteTracker
 from .BaseController import BaseController
 
 
