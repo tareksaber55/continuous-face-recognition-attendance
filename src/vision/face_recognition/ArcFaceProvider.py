@@ -5,6 +5,8 @@ import cv2
 import numpy as np
 import os
 
+from utils.embeddings import l2_normalize
+
 class ArcFaceProvider:
     """
     ArcFace face recognition provider using ONNX Runtime.
@@ -87,18 +89,6 @@ class ArcFaceProvider:
         )
         return np.ascontiguousarray(blob, dtype=np.float32)
 
-    def normalize(self,embeddings: np.ndarray):
-        """
-        L2-normalize face embeddings.
-        """
-        norms = np.linalg.norm(
-            embeddings,
-            axis=1,
-            keepdims=True,
-        )
-        return embeddings / np.maximum(norms, 1e-12)
-
-    
     def get_embeddings(self,images: list[np.ndarray]):
         blob = self.preprocess(images)
         outputs = self.session.run(
@@ -116,7 +106,7 @@ class ArcFaceProvider:
                 f"Unexpected embedding shape: {embeddings.shape}"
             )
 
-        return self.normalize(embeddings)
+        return l2_normalize(embeddings)
     
     def get_embedding(self,image: np.ndarray):
         """
@@ -126,8 +116,7 @@ class ArcFaceProvider:
         return self.get_embeddings([image])[0]
     
     def release_model(self):
-        if self.session is not None:
-            self.session = None
+        self.session = None
         self.input_names = None
         self.output_names = None
         self.input_shape = None
