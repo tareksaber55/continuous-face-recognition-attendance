@@ -1,4 +1,4 @@
-
+import itertools
 from enum import IntEnum
 
 
@@ -12,41 +12,26 @@ class TrackState(IntEnum):
 
 class BaseTrack:
 
-    _count = 0
+    # Shared by all trackers. next() on itertools.count is safe across the
+    # worker threads that process different cameras.
+    _ids = itertools.count(1)
 
     def __init__(self):
-
         self.track_id = 0
-
         self.state = TrackState.New
-
-        self.is_activated = False
-
         self.start_frame = 0
         self.frame_id = 0
-
-        self.score = 0.0
 
     @property
     def end_frame(self):
         return self.frame_id
 
-    @classmethod
-    def next_id(cls):
-
-        BaseTrack._count += 1
-
-        return BaseTrack._count
-
-    @classmethod
-    def reset_id(cls):
-
-        BaseTrack._count = 0
+    @staticmethod
+    def next_id() -> int:
+        return next(BaseTrack._ids)
 
     def mark_lost(self):
-
         self.state = TrackState.Lost
 
     def mark_removed(self):
-
         self.state = TrackState.Removed
