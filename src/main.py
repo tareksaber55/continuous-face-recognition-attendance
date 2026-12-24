@@ -1,30 +1,43 @@
-from contextlib import asynccontextmanager
-from pathlib import Path
-from fastapi import FastAPI
-from helpers.config import get_settings
-from vision import SCRFDProvider,FaceQualityAssessment,ArcFaceProvider,FaceAligner
-from routes import enrollment,base,session
-import onnxruntime as ort
 import asyncio
 import logging
-from services import SessionManager,CameraPipelineManager,CourseDatabaseManager,CameraManager,BackendClient
+from contextlib import asynccontextmanager
+from functools import partial
+from pathlib import Path
+
+import onnxruntime as ort
+from fastapi import FastAPI
+
 from controllers.CameraController import CameraController
+from helpers.config import Settings, get_settings
+from routes import base, enrollment, session
+from services import (
+    BackendClient,
+    CameraManager,
+    CameraPipelineManager,
+    CourseDatabaseManager,
+    SessionManager,
+)
+from vision import ArcFaceProvider, FaceAligner, FaceQualityAssessment, SCRFDProvider
+
+logger = logging.getLogger(__name__)
+
+WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
+DEFAULT_DETECTION_MODEL = "scrfd_2.5g_bnkps.onnx"
+EMBEDDING_MODEL = "w600k_r50.onnx"
 
 
-BASE_DIR = Path(__file__).resolve().parent
-WEIGHTS_DIR = BASE_DIR / "weights"
-
-
-def create_detection_model(settings):
+def create_detection_model(settings: Settings) -> SCRFDProvider:
     model_path = WEIGHTS_DIR / settings.DETECTION_MODEL
 
     if not model_path.is_file():
-        model_path = WEIGHTS_DIR / "scrfd_2.5g_bnkps.onnx"
+        logger.warning(
+            "%s not found, falling back to %s",
+            settings.DETECTION_MODEL, DEFAULT_DETECTION_MODEL,
+        )
+        model_path = WEIGHTS_DIR / DEFAULT_DETECTION_MODEL
 
     if not model_path.is_file():
-        raise FileNotFoundError(
-            f"SCRFD weights not found: {model_path}"
-        )
+        raise FileNotFoundError(f"SCRFD weights not found: {model_path}")
 
     return SCRFDProvider(
         model_path=str(model_path),
@@ -34,19 +47,20 @@ def create_detection_model(settings):
     )
 
 
-def create_embedding_model(settings):
-    model_path = WEIGHTS_DIR / "w600k_r50.onnx"
-
-    if not model_path.is_file():
-        raise FileNotFoundError(
-            f"ArcFace weights not found: {model_path}"
-        )
-
+def create_embedding_model(settings: Settings) -> ArcFaceProvider:
+    # ArcFaceProvider raises FileNotFoundError if the weights are missing.
     return ArcFaceProvider(
-        model_path=str(model_path),
+        model_path=str(WEIGHTS_DIR / EMBEDDING_MODEL),
         providers=settings.ONNX_PROVIDER,
     )
 
+
+async def _stop_all_sessions(session_manager: SessionManager) -> None:
+    sessions = await session_manager.list_sessions()
+    await asyncio.gather(
+        *(session_manager.stop_session(s.session_id) for s in sessions),
+        return_exceptions=True,
+    )
 
 
 @asynccontextmanager
@@ -56,7 +70,6 @@ async def lifespan(app: FastAPI):
 
     detection_model = None
     embedding_model = None
-    alignment_model = None
     session_manager = None
     backend_client = None
 
@@ -65,22 +78,14 @@ async def lifespan(app: FastAPI):
         detection_model = create_detection_model(settings)
         embedding_model = create_embedding_model(settings)
         alignment_model = FaceAligner()
-        face_quality_model = FaceQualityAssessment(config=settings)
 
         app.state.detection_model = detection_model
         app.state.embedding_model = embedding_model
         app.state.alignment_model = alignment_model
-        app.state.face_quality_model = face_quality_model
+        app.state.face_quality_model = FaceQualityAssessment(config=settings)
         app.state.enrollment_semaphore = asyncio.Semaphore(
             settings.MAX_ENROLLMENT_CONNECTIONS
         )
-
-        def camera_controller_factory():
-            return CameraController(
-                detection_model=app.state.detection_model,
-                alignment_model=app.state.alignment_model,
-                embedding_model=app.state.embedding_model,
-            )
 
         backend_client = BackendClient(
             base_url=settings.BACKEND_BASE_URL,
@@ -89,37 +94,29 @@ async def lifespan(app: FastAPI):
             timeout=settings.BACKEND_TIMEOUT,
             max_retries=settings.BACKEND_MAX_RETRIES,
         )
-        course_database_manager = CourseDatabaseManager(
-            backend_client=backend_client,
-            cache_dir=settings.COURSE_CACHE_DIR,
-        )
-        camera_manager = CameraManager()
         camera_pipeline_manager = CameraPipelineManager(
-            camera_manager=camera_manager,
-            camera_controller_factory=camera_controller_factory,
+            camera_manager=CameraManager(),
+            camera_controller_factory=partial(
+                CameraController,
+                detection_model=detection_model,
+                alignment_model=alignment_model,
+                embedding_model=embedding_model,
+            ),
         )
         session_manager = SessionManager(
             camera_pipeline_manager=camera_pipeline_manager,
-            course_database_manager=course_database_manager,
+            course_database_manager=CourseDatabaseManager(
+                backend_client=backend_client,
+                cache_dir=settings.COURSE_CACHE_DIR,
+            ),
         )
         app.state.session_manager = session_manager
         yield
 
-    except Exception as e:
-        raise RuntimeError("Failed to initialize the application") from e
-
     finally:
         # 1. Stop active sessions while models are still alive
         if session_manager is not None:
-            sessions = await session_manager.list_sessions()
-            await asyncio.gather(
-                *[
-                    session_manager.stop_session(session_id=s.id)
-                    for s in sessions
-                ],
-                return_exceptions=True,
-            )
-            app.state.session_manager = None
+            await _stop_all_sessions(session_manager)
 
         if backend_client is not None:
             await backend_client.aclose()
@@ -129,12 +126,6 @@ async def lifespan(app: FastAPI):
             detection_model.release_model()
         if embedding_model is not None:
             embedding_model.release_model()
-        app.state.detection_model = None
-        app.state.embedding_model = None
-        app.state.alignment_model = None
-        app.state.face_quality_model = None
-
-    
 
 
 app = FastAPI(lifespan=lifespan)
