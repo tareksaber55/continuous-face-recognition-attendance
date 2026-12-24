@@ -83,7 +83,7 @@ class BackendClient:
                 if response.status_code < 500:
                     return response
                 error = f"server error {response.status_code}"
-            except httpx.TransportError as e:
+            except httpx.RequestError as e:
                 error = f"{type(e).__name__}: {e}"
 
             logger.warning(
