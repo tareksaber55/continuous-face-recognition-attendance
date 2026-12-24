@@ -1,4 +1,11 @@
 
+class SessionAlreadyExistsError(Exception):
+    """Raised when a session ID belongs to a session that is still active."""
+
+    def __init__(self, session_id: str) -> None:
+        super().__init__(f"Session is already active: {session_id}")
+
+
 class UnsupportedCameraError(ValueError):
     """Raised when one or more requested cameras are not supported."""
 
