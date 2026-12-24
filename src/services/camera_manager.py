@@ -6,6 +6,68 @@ from helpers.config import get_settings
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
+def open_camera(camera_index: int):
+    capture = cv2.VideoCapture(
+        camera_index
+    )
+
+    if not capture.isOpened():
+        capture.release()
+        raise RuntimeError(
+            f"Could not open camera index: {camera_index}"
+        )
+
+    try:
+        # Request MJPG format
+        fourcc = cv2.VideoWriter_fourcc(*"MJPG")
+        capture.set(cv2.CAP_PROP_FOURCC, fourcc)
+
+        # Configure resolution
+        capture.set(
+            cv2.CAP_PROP_FRAME_WIDTH,
+            settings.FRAME_WIDTH
+        )
+        capture.set(
+            cv2.CAP_PROP_FRAME_HEIGHT,
+            settings.FRAME_HEIGHT
+        )
+
+        # Configure FPS
+        capture.set(
+            cv2.CAP_PROP_FPS,
+            settings.FRAME_RATE
+        )
+
+        # Read actual camera configuration
+        actual_width = capture.get(cv2.CAP_PROP_FRAME_WIDTH)
+        actual_height = capture.get(cv2.CAP_PROP_FRAME_HEIGHT)
+        actual_fps = capture.get(cv2.CAP_PROP_FPS)
+
+        actual_fourcc = int(
+            capture.get(cv2.CAP_PROP_FOURCC)
+        )
+
+        fourcc_name = "".join(
+            chr((actual_fourcc >> (8 * i)) & 0xFF)
+            for i in range(4)
+        )
+
+        logger.info(
+            "Camera %s opened: %sx%s @ %s FPS, format=%s",
+            camera_index,
+            actual_width,
+            actual_height,
+            actual_fps,
+            fourcc_name
+        )
+
+        return capture
+
+    except Exception:
+        capture.release()
+        raise
+
+    
 class CameraSource:
 
     def __init__(self, camera_id: str, camera_index: int):
@@ -39,26 +101,8 @@ class CameraManager:
                 )
 
                 capture = await asyncio.to_thread(
-                    cv2.VideoCapture,
+                    open_camera,
                     source.camera_index
-                )
-
-                if not capture.isOpened():
-                    capture.release()
-                    raise RuntimeError(
-                        f"Could not open camera: {camera_id}"
-                    )
-
-                await asyncio.to_thread(
-                    capture.set,
-                    cv2.CAP_PROP_FPS,
-                    settings.FRAME_RATE
-                )
-                actual_fps = capture.get(cv2.CAP_PROP_FPS)
-
-                logger.info(
-                    f"Camera {camera_id}: requested FPS={settings.FRAME_RATE}, "
-                    f"reported FPS={actual_fps}"
                 )
                 source.capture = capture
                 self.sources[camera_id] = source
