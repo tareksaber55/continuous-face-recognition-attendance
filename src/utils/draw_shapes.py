@@ -18,10 +18,10 @@ def draw_bbox(image, bbox, label=None, color=(0, 255, 0), thickness=2):
     cv2.rectangle(image, (x1, y1), (x2, y2), color, thickness)
 
     if label:
-        font, scale, th = cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1
-        (tw, th), baseline = cv2.getTextSize(label, font, scale, th)
-        top = max(y1 - th - baseline - 4, 0)          # keep label on-screen
+        font, scale, weight = cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1
+        (text_w, text_h), baseline = cv2.getTextSize(label, font, scale, weight)
+        top = max(y1 - text_h - baseline - 4, 0)          # keep label on-screen
         # filled background so the text is readable
-        cv2.rectangle(image, (x1, top), (x1 + tw + 4, top + th + baseline + 4), color, -1)
-        cv2.putText(image, label, (x1 + 2, top + th + 2), font, scale, (0, 0, 0), th, cv2.LINE_AA)
+        cv2.rectangle(image, (x1, top), (x1 + text_w + 4, top + text_h + baseline + 4), color, -1)
+        cv2.putText(image, label, (x1 + 2, top + text_h + 2), font, scale, (0, 0, 0), weight, cv2.LINE_AA)
     return image
