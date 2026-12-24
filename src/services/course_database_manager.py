@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import numpy as np
 from pathlib import Path
@@ -29,6 +30,12 @@ class CourseDatabaseManager:
 
         return self.locks[course_id]
 
+    def _cache_path(self, course_id: str) -> Path:
+        # Hashed so that any course ID ("AI/ML", "../x", "CON") gives a safe,
+        # unique filename, including on case-insensitive filesystems.
+        digest = hashlib.sha256(course_id.encode("utf-8")).hexdigest()
+        return self.cache_dir / f"{digest}.npz"
+
     async def get_course_database(
         self,
         course_id: str,
@@ -37,7 +44,7 @@ class CourseDatabaseManager:
 
         async with self._get_lock(course_id):
 
-            cache_path = self.cache_dir / f"{course_id}.npz"
+            cache_path = self._cache_path(course_id)
 
             if not re_download and cache_path.exists():
 
