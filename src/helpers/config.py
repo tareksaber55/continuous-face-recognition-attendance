@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     LOW_TRACK_THRESHOLD: float = 0.35
     MATCH_THRESHOLD: float = 0.8
     TRACK_BUFFER: int = 30
-    FRAME_RATE: int = 5
+    FRAME_RATE: int = 30
     BYTETRACK_MOT20: bool = False
 
     # ################ ENROLLMENT ################
@@ -61,7 +61,8 @@ class Settings(BaseSettings):
     "laptop": 0
     }
     QUEUE_SIZE: int = 10
-
+    FRAME_WIDTH: int = 640
+    FRAME_HEIGHT: int = 640
     
     ################# Recognition ##################
     RECOGNITION_INTERVAL_PER_TRACK:int = 10
