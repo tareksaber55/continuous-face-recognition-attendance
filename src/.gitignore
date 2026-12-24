@@ -226,3 +226,6 @@ weights/*
 .vscode/
 services/temp_cam_test.py
 camera_test.jpg
+
+# Cached course databases contain biometric data (face embeddings)
+cashed_database/
