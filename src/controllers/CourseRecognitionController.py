@@ -84,6 +84,3 @@ class CourseRecognitionController(BaseController):
             sid = self.student_ids[b].item()
             self.track_id_to_student[tid] = (sid, s)
             result.resolved_track_ids.append(tid)
-
-    def reset(self):
-        self.track_id_to_student.clear()

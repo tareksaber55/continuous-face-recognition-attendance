@@ -59,7 +59,7 @@ class CameraController(BaseController):
         self._resolved: dict[int, set] = {}
 
         # Prevents race conditions when the worker thread updates _last_attempt/_resolved
-        #  at the same time the event loop calls mark_resolved, drop_subscriber, or reset.
+        #  at the same time the event loop calls mark_resolved or drop_subscriber.
         self._lock = threading.Lock()
 
 
@@ -130,7 +130,6 @@ class CameraController(BaseController):
                 self._resolved.pop(tid, None)
         return removed
 
-
     def mark_resolved(self, track_id: int, subscriber_id: str):
         """A subscriber identified this track; stop computing embeddings for it."""
         with self._lock:
@@ -141,9 +140,3 @@ class CameraController(BaseController):
         with self._lock:
             for resolved in self._resolved.values():
                 resolved.discard(subscriber_id)
-
-    def reset(self):
-        with self._lock:
-            self.tracker.reset()
-            self._last_attempt.clear()
-            self._resolved.clear()
