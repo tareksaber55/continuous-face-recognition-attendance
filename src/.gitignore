@@ -224,3 +224,4 @@ __marimo__/
 
 weights/*
 .vscode/
+services/temp_cam_test.py
