@@ -4,7 +4,6 @@ from typing import Optional
 from logging import getLogger
 import cv2
 from utils.nms import nms
-from utils.draw_shapes import draw_bbox
 from pathlib import Path
 from dataclasses import dataclass
 
@@ -63,7 +62,7 @@ class SCRFDProvider:
         # Anchor centers depend only on input_size / strides / num_anchors.
         self._centers = {s: self._make_centers(s) for s in self.strides}
         self.logger.info(
-            f"Model loaded from {model_path} with providers: {self.providers}"
+            f"Model loaded from {model_path} with providers: {self.session.get_providers()}"
         )
 
     def release_model(self) -> None:
@@ -226,6 +225,8 @@ class SCRFDProvider:
         return bboxes, scores, landmarks
 
 if __name__ == "__main__":
+    from utils.draw_shapes import draw_bbox
+
     model_name = "scrfd_10g_bnkps.onnx"
 
     model_path = Path(__file__).parents[2] / "weights" / model_name
