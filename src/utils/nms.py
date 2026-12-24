@@ -1,49 +1,35 @@
 import numpy as np
 
 
-def nms(boxes, scores, threshold: float = 0.6):
+def compute_iou(boxes1, boxes2) -> np.ndarray:
+    """Pairwise IoU between two sets of tlbr boxes -> (len1, len2)."""
+    if len(boxes1) == 0 or len(boxes2) == 0:
+        return np.zeros((len(boxes1), len(boxes2)), dtype=np.float32)
 
-    sorted_indices = np.argsort(scores)[::-1]
+    boxes1 = np.asarray(boxes1, dtype=np.float32)
+    boxes2 = np.asarray(boxes2, dtype=np.float32)
+
+    top_left = np.maximum(boxes1[:, None, :2], boxes2[None, :, :2])
+    bottom_right = np.minimum(boxes1[:, None, 2:], boxes2[None, :, 2:])
+    wh = np.maximum(bottom_right - top_left, 0)
+    intersection = wh[..., 0] * wh[..., 1]
+
+    area1 = (boxes1[:, 2] - boxes1[:, 0]) * (boxes1[:, 3] - boxes1[:, 1])
+    area2 = (boxes2[:, 2] - boxes2[:, 0]) * (boxes2[:, 3] - boxes2[:, 1])
+    union = area1[:, None] + area2[None, :] - intersection
+
+    return intersection / np.maximum(union, 1e-6)
+
+
+def nms(boxes: np.ndarray, scores: np.ndarray, threshold: float = 0.6) -> np.ndarray:
+    """Greedy non-maximum suppression. Returns the indices of the boxes to keep."""
+    order = np.argsort(scores)[::-1]
     keep = []
 
-    while sorted_indices.size > 0:
+    while order.size > 0:
+        best, rest = order[0], order[1:]
+        keep.append(best)
+        iou = compute_iou(boxes[best : best + 1], boxes[rest])[0]
+        order = rest[iou < threshold]
 
-        idx = sorted_indices[0]
-        keep.append(idx)
-
-        remaining_indices = sorted_indices[1:]
-
-        if remaining_indices.size == 0:
-            break
-
-        iou = compute_iou(
-            boxes[idx],
-            boxes[remaining_indices]
-        )
-
-        sorted_indices = remaining_indices[iou < threshold]
-
-    return np.array(keep)
-
-
-def compute_iou(box1, boxes2):
-
-    x11, y11, x12, y12 = box1 # one box
-    x21, y21, x22, y22 = boxes2.T
-
-    area1 = (x12 - x11) * (y12 - y11)
-    area2 = (x22 - x21) * (y22 - y21)
-
-    xx1 = np.maximum(x11, x21)
-    yy1 = np.maximum(y11, y21)
-    xx2 = np.minimum(x12, x22)
-    yy2 = np.minimum(y12, y22)
-
-    w = np.maximum(0, xx2 - xx1)
-    h = np.maximum(0, yy2 - yy1)
-
-    intersection = w * h
-
-    union = area1 + area2 - intersection
-
-    return intersection / np.maximum(union, 1e-10)
+    return np.array(keep, dtype=np.int64)

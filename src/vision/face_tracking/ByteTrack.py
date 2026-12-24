@@ -89,7 +89,7 @@ class ByteTracker:
                 track.update(det, self.frame_id)
                 activated_stracks.append(track)
             else:
-                track.re_activate(det, self.frame_id, new_id=False)
+                track.update(det, self.frame_id)
                 refind_stracks.append(track)
 
         # ---- Step 3: second association (low score) ----
@@ -152,22 +152,20 @@ class ByteTracker:
         self.lost_stracks = sub_stracks(self.lost_stracks, self.tracked_stracks)
         self.lost_stracks.extend(lost_stracks)
         self.lost_stracks = sub_stracks(self.lost_stracks, removed_stracks)
-        self.removed_stracks = removed_stracks
-
         # ---- Step 8: remove duplicates ----
+        candidates = self.tracked_stracks + self.lost_stracks
         self.tracked_stracks, self.lost_stracks = remove_duplicate_stracks(
             self.tracked_stracks, self.lost_stracks
         )
 
+        # Dropped duplicates are reported as removed too, so that subscribers
+        # can free the state they keep for those track ids.
+        kept = {t.track_id for t in self.tracked_stracks + self.lost_stracks}
+        self.removed_stracks = removed_stracks + [
+            t for t in candidates if t.track_id not in kept
+        ]
+
         return [t for t in self.tracked_stracks if t.is_activated]
-
-    def reset(self):
-        self.frame_id = 0
-        self.tracked_stracks.clear()
-        self.lost_stracks.clear()
-        self.removed_stracks.clear()
-        self.kalman_filter = KalmanFilter()
-
 
 
 def joint_stracks(lista, listb):

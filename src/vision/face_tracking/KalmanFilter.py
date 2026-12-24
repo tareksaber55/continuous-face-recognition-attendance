@@ -5,9 +5,6 @@ class KalmanFilter:
 
     def __init__(self):
 
-        self.ndim = 4
-        self.dt = 1.0
-
         self.motion_mat = np.eye(8, dtype=np.float32)
         self.motion_mat[:4, 4:] = np.eye(4, dtype=np.float32)
 
@@ -35,42 +32,6 @@ class KalmanFilter:
         ], dtype=np.float32)
 
         covariance = np.diag(std ** 2)
-
-        return mean, covariance
-
-    def predict(self, mean, covariance):
-
-        h = mean[3]
-
-        std_pos = [
-            self.std_weight_position * h,
-            self.std_weight_position * h,
-            1e-2,
-            self.std_weight_position * h
-        ]
-
-        std_vel = [
-            self.std_weight_velocity * h,
-            self.std_weight_velocity * h,
-            1e-5,
-            self.std_weight_velocity * h
-        ]
-
-        motion_std = np.asarray(
-            std_pos + std_vel,
-            dtype=np.float32
-        )
-
-        motion_cov = np.diag(motion_std ** 2)
-
-        mean = self.motion_mat @ mean
-
-        covariance = (
-            self.motion_mat
-            @ covariance
-            @ self.motion_mat.T
-            + motion_cov
-        )
 
         return mean, covariance
 

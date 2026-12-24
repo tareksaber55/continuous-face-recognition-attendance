@@ -23,16 +23,6 @@ class STrack(BaseTrack):
         # Row index of the matched detection in the current frame's input.
         self.det_idx = det_idx
 
-        self.tracklet_len = 0
-
-    def predict(self):
-        mean_state = self.mean.copy()
-        if self.state != TrackState.Tracked:
-            mean_state[7] = 0
-        self.mean, self.covariance = self.kalman_filter.predict(
-            mean_state, self.covariance
-        )
-
     @staticmethod
     def multi_predict(stracks):
         if len(stracks) == 0:
@@ -58,8 +48,6 @@ class STrack(BaseTrack):
         self.track_id = self.next_id()
 
         self.mean, self.covariance = self.kalman_filter.initiate(self._xyah)
-
-        self.tracklet_len = 0
         self.state = TrackState.Tracked
 
         # Confirm immediately only on the first frame.
@@ -69,33 +57,15 @@ class STrack(BaseTrack):
         self.frame_id = frame_id
         self.start_frame = frame_id
 
-    def re_activate(self, new_track, frame_id, new_id=False):
-        self.mean, self.covariance = self.kalman_filter.update(
-            self.mean, self.covariance, new_track.xyah
-        )
-
-        self.tracklet_len = 0
-        self.state = TrackState.Tracked
-        self.is_activated = True
-        self.frame_id = frame_id
-
-        if new_id:
-            self.track_id = self.next_id()
-
-        self.score = new_track.score
-        self.det_idx = new_track.det_idx
-
     def update(self, new_track, frame_id):
-        self.frame_id = frame_id
-        self.tracklet_len += 1
-
+        """Apply a matched detection; also revives a lost track."""
         self.mean, self.covariance = self.kalman_filter.update(
             self.mean, self.covariance, new_track.xyah
         )
 
         self.state = TrackState.Tracked
         self.is_activated = True
-
+        self.frame_id = frame_id
         self.score = new_track.score
         self.det_idx = new_track.det_idx
 
