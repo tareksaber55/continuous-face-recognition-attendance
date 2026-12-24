@@ -135,5 +135,5 @@ if __name__ == '__main__':
     x1,y1,x2,y2 = bboxes[min_score_idx].astype(int)
     cropped_face = image[y1:y2, x1:x2]
     
-    cv2.imwrite(str(output_dir / f"aligned_face.png"), aligned_face)
-    cv2.imwrite(str(output_dir / f"cropped_face.png"), cropped_face)
+    cv2.imwrite(str(output_dir / "aligned_face.png"), aligned_face)
+    cv2.imwrite(str(output_dir / "cropped_face.png"), cropped_face)
