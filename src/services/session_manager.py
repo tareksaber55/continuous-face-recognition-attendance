@@ -7,6 +7,7 @@ from datetime import datetime
 
 from enums.ProcessingEnums import ProcessingEnums
 from controllers.CourseRecognitionController import CourseRecognitionController
+from exceptions.SessionExceptions import SessionAlreadyExistsError
 from helpers.config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -67,12 +68,10 @@ class SessionManager:
         re_download: bool = False,
     ) -> SessionRecord:
 
-        # Validate camera IDs before downloading anything.
+        # Fail early: reject bad requests before downloading anything.
         if not camera_ids:
             raise ValueError("At least one camera is required")
-
-        if len(camera_ids) != len(set(camera_ids)):
-            raise ValueError("Duplicate camera IDs")
+        self._ensure_id_available(session_id)
 
         # Get the course database before starting video processing.
         course_database = await self.course_database_manager.get_course_database(
@@ -94,11 +93,18 @@ class SessionManager:
             )
 
         async with self.lock:
+            # Checked again: another request may have used the ID during the download.
+            self._ensure_id_available(session_id)
             self.sessions[session_id] = session
             session.task = asyncio.create_task(self._run_session(session))
 
         logger.info("Session %s created for course %s", session_id, course_id)
         return session
+
+    def _ensure_id_available(self, session_id: str) -> None:
+        existing = self.sessions.get(session_id)
+        if existing is not None and not existing.task.done():
+            raise SessionAlreadyExistsError(session_id)
 
     async def _run_session(self, session: SessionRecord):
         subscriptions = {}
@@ -132,9 +138,6 @@ class SessionManager:
 
             await session.stop_event.wait()
 
-        except asyncio.CancelledError:
-            raise
-
         except Exception as e:
             logger.exception("Session %s failed", session.session_id)
             session.error = str(e)
@@ -151,12 +154,17 @@ class SessionManager:
                 await asyncio.gather(*camera_tasks, return_exceptions=True)
 
             for camera_id in subscriptions:
-                await self.camera_pipeline_manager.unsubscribe(
-                    camera_id,
-                    session.recognizers[camera_id],
-                )
+                try:
+                    await self.camera_pipeline_manager.unsubscribe(
+                        camera_id,
+                        session.recognizers[camera_id],
+                    )
+                except Exception:
+                    logger.exception("Could not release camera %s", camera_id)
 
             self._finalize_attendance(session)
+            # Free the course database and track state of the finished session.
+            session.recognizers.clear()
 
             if session.status != ProcessingEnums.SESSION_FAILED_STATUS.value:
                 session.status = ProcessingEnums.SESSION_STOPPED_STATUS.value
@@ -171,19 +179,14 @@ class SessionManager:
     ):
         try:
             while not session.stop_event.is_set():
-                try:
-                    item = await asyncio.wait_for(queue.get(), timeout=1.0)
-                except asyncio.TimeoutError:
-                    continue
+                # Cancelled by _run_session when the session stops.
+                item = await queue.get()
 
                 # The camera pipeline reports its own crash through the queue.
                 if isinstance(item, Exception):
                     raise item
 
                 self._count_attendance(session, item.student_ids)
-
-        except asyncio.CancelledError:
-            raise
 
         except Exception:
             logger.exception(
@@ -241,23 +244,14 @@ class SessionManager:
         }
 
     async def stop_session(self, session_id: str) -> SessionRecord | None:
-        async with self.lock:
-            session = self.sessions.get(session_id)
+        """Stop a session and wait until its final attendance is ready."""
+        session = await self.get_session(session_id)
+        if session is None:
+            return None
 
-            if session is None:
-                return None
-
-            if session.status in (
-                ProcessingEnums.SESSION_STOPPED_STATUS.value,
-                ProcessingEnums.SESSION_FAILED_STATUS.value,
-            ):
-                return session
-
-            session.stop_event.set()
-
-        if session.task:
-            await session.task
-
+        session.stop_event.set()
+        # wait() does not cancel the session task if the caller is cancelled.
+        await asyncio.wait([session.task])
         return session
 
     async def get_session(self, session_id: str) -> SessionRecord | None:
