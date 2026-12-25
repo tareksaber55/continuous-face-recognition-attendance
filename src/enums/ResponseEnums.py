@@ -14,3 +14,4 @@ class ResponseEnums(Enum):
     START_ENROLLMENT_FIRST = 'start_enrollment_first'
     SERVER_IS_BUSY = 'server_is_busy'
     ENROLLMENT_SESSION_EXPIRED = 'enrollment_session_expired'
+    DUPLICATE_CAMERA_IDS = 'duplicate_camera_ids'

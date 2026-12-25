@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import uuid
 
@@ -9,7 +8,10 @@ from exceptions.BackendExceptions import (
     BackendUnavailableError,
     CourseNotFoundError,
 )
-from exceptions.SessionExceptions import UnsupportedCameraError
+from exceptions.SessionExceptions import (
+    SessionAlreadyExistsError,
+    UnsupportedCameraError,
+)
 from helpers.config import get_settings
 from schemas.session_schemas import (
     SessionAttendanceResponse,
@@ -18,6 +20,8 @@ from schemas.session_schemas import (
     StartSessionResponse,
 )
 from services.session_manager import SessionRecord
+from enums.ResponseEnums import ResponseEnums
+
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +34,7 @@ def _validate_cameras(camera_ids: list[str]) -> None:
     # Checked here because the cameras are opened in a background task,
     # where an error can no longer be returned by the start request.
     if len(camera_ids) != len(set(camera_ids)):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Duplicate camera IDs")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, ResponseEnums.DUPLICATE_CAMERA_IDS.value)
 
     unsupported = [c for c in camera_ids if c not in settings.CAMERA_REGISTRY]
     if unsupported:
@@ -70,11 +74,14 @@ async def start_session(data: StartSessionRequest, request: Request) -> StartSes
 
     try:
         session = await request.app.state.session_manager.start_session(
-            session_id=data.session_id,
+            session_id=data.session_id or uuid.uuid4().hex,
             course_id=data.course_id,
             camera_ids=data.camera_ids,
             re_download=data.re_download,
         )
+
+    except SessionAlreadyExistsError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
 
     except CourseNotFoundError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found") from e
@@ -110,10 +117,6 @@ async def stop_session(session_id: str, request: Request) -> SessionAttendanceRe
     session = await request.app.state.session_manager.stop_session(session_id)
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
-
-    # A failed session can still be cleaning up; wait for the final attendance.
-    if session.task and not session.task.done():
-        await asyncio.wait([session.task])
 
     return _attendance_response(session)
 
