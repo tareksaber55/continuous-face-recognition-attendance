@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     BYTETRACK_MOT20: bool = False
 
     # ################ Enrollment ################
-    REQUIRED_PHOTOS: int = 5
+    REQUIRED_PHOTOS: int = 3
     PERSON_MIN_CONFIDENCE_THRESHOLD: float = 0.6
     MAX_IMAGE_SIZE: int = 5242880
     MAX_SESSION_DURATION: int = 300  # seconds
