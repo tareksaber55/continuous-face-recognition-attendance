@@ -65,9 +65,6 @@ class CameraManager:
         Return a queue of frames. If the camera stops delivering, the queue
         receives an Exception instance instead.
         """
-        if camera_id not in settings.CAMERA_REGISTRY:
-            raise ValueError("Unsupported camera ID")
-
         async with self.lock:
             source = self.sources.get(camera_id)
             if source is None:
