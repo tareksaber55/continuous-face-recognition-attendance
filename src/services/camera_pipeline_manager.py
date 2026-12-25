@@ -1,8 +1,9 @@
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from helpers.config import get_settings
 
+from helpers.config import get_settings
+from utils.queues import put_latest
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -50,30 +51,20 @@ class CameraPipelineManager:
         """
         async with self.lock:
             pipeline = self.pipelines.get(camera_id)
-            is_new = pipeline is None
 
-            if is_new:
-                raw_queue = await self.camera_manager.subscribe(camera_id)
-                try:
-                    pipeline = CameraPipeline(
-                        camera_id=camera_id,
-                        controller=self.camera_controller_factory(),
-                        raw_queue=raw_queue,
-                    )
-                except Exception:
-                    await self.camera_manager.unsubscribe(camera_id, raw_queue)
-                    raise
+            # Never join a crashed pipeline: it would not produce any result.
+            if pipeline is not None and pipeline.task.done():
+                await self._shutdown(pipeline)
+                pipeline = None
+
+            if pipeline is None:
+                pipeline = await self._start(camera_id)
 
             queue = asyncio.Queue(maxsize=settings.QUEUE_SIZE)
             pipeline.subscribers[recognizer.subscriber_id] = _Subscriber(recognizer, queue)
-
-            if is_new:
-                self.pipelines[camera_id] = pipeline
-                pipeline.task = asyncio.create_task(self._run(pipeline))
-
             return queue
 
-    async def unsubscribe(self, camera_id: str, recognizer):
+    async def unsubscribe(self, camera_id: str, recognizer) -> None:
         async with self.lock:
             pipeline = self.pipelines.get(camera_id)
             if pipeline is None:
@@ -82,26 +73,43 @@ class CameraPipelineManager:
             pipeline.subscribers.pop(recognizer.subscriber_id, None)
             pipeline.controller.drop_subscriber(recognizer.subscriber_id)
 
-            if pipeline.subscribers:
-                return
+            if not pipeline.subscribers:
+                await self._shutdown(pipeline)
 
-            self.pipelines.pop(camera_id, None)
+    async def _start(self, camera_id: str) -> CameraPipeline:
+        raw_queue = await self.camera_manager.subscribe(camera_id)
+        try:
+            pipeline = CameraPipeline(
+                camera_id=camera_id,
+                controller=self.camera_controller_factory(),
+                raw_queue=raw_queue,
+            )
+        except Exception:
+            await self.camera_manager.unsubscribe(camera_id, raw_queue)
+            raise
 
-            pipeline.task.cancel()
-            await asyncio.gather(pipeline.task, return_exceptions=True)
-            await self.camera_manager.unsubscribe(camera_id, pipeline.raw_queue)
+        self.pipelines[camera_id] = pipeline
+        # The task first runs after the caller has registered its subscriber.
+        pipeline.task = asyncio.create_task(self._run(pipeline))
+        return pipeline
 
-            logger.info("Camera pipeline %s stopped", camera_id)
+    async def _shutdown(self, pipeline: CameraPipeline) -> None:
+        self.pipelines.pop(pipeline.camera_id, None)
+        pipeline.task.cancel()
+        await asyncio.gather(pipeline.task, return_exceptions=True)
+        await self.camera_manager.unsubscribe(pipeline.camera_id, pipeline.raw_queue)
+        logger.info("Camera pipeline %s stopped", pipeline.camera_id)
 
-    async def _run(self, pipeline: CameraPipeline):
+    async def _run(self, pipeline: CameraPipeline) -> None:
         controller = pipeline.controller
 
         try:
             while True:
-                try:
-                    frame = await asyncio.wait_for(pipeline.raw_queue.get(), timeout=1.0)
-                except asyncio.TimeoutError:
-                    continue
+                frame = await pipeline.raw_queue.get()
+
+                # CameraManager reports a broken camera through the queue.
+                if isinstance(frame, Exception):
+                    raise frame
 
                 subscriber_ids = frozenset(pipeline.subscribers)
                 if not subscriber_ids:
@@ -119,24 +127,9 @@ class CameraPipelineManager:
                     for track_id in result.resolved_track_ids:
                         controller.mark_resolved(track_id, sid)
 
-                    self._publish(sub.queue, result)
-
-        except asyncio.CancelledError:
-            raise
+                    put_latest(sub.queue, result)
 
         except Exception as exc:
             logger.exception("Camera pipeline failed: %s", pipeline.camera_id)
-            for sub in list(pipeline.subscribers.values()):
-                self._publish(sub.queue, exc)
-
-    @staticmethod
-    def _publish(queue: asyncio.Queue, item):
-        if queue.full():
-            try:
-                queue.get_nowait()
-            except asyncio.QueueEmpty:
-                pass
-        try:
-            queue.put_nowait(item)
-        except asyncio.QueueFull:
-            pass
+            for sub in pipeline.subscribers.values():
+                put_latest(sub.queue, exc)
