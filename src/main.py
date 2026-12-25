@@ -75,14 +75,23 @@ async def lifespan(app: FastAPI):
 
     try:
         ort.preload_dlls()
+        logger.info("STARTUP 1: ONNX DLLs loaded")
+
         detection_model = create_detection_model(settings)
+        logger.info("STARTUP 2: SCRFD loaded")
+
         embedding_model = create_embedding_model(settings)
+        logger.info("STARTUP 3: ArcFace loaded")
+
         alignment_model = FaceAligner()
+        logger.info("STARTUP 4: FaceAligner initialized")
 
         app.state.detection_model = detection_model
         app.state.embedding_model = embedding_model
         app.state.alignment_model = alignment_model
         app.state.face_quality_model = FaceQualityAssessment(config=settings)
+        logger.info("STARTUP 5: FaceQualityAssessment initialized")
+
         app.state.enrollment_semaphore = asyncio.Semaphore(
             settings.MAX_ENROLLMENT_CONNECTIONS
         )
@@ -94,6 +103,7 @@ async def lifespan(app: FastAPI):
             timeout=settings.BACKEND_TIMEOUT,
             max_retries=settings.BACKEND_MAX_RETRIES,
         )
+        logger.info("STARTUP 6: BackendClient initialized")
         camera_pipeline_manager = CameraPipelineManager(
             camera_manager=CameraManager(),
             camera_controller_factory=partial(
@@ -103,6 +113,7 @@ async def lifespan(app: FastAPI):
                 embedding_model=embedding_model,
             ),
         )
+        logger.info("STARTUP 7: CameraPipelineManager initialized")
         session_manager = SessionManager(
             camera_pipeline_manager=camera_pipeline_manager,
             course_database_manager=CourseDatabaseManager(
@@ -110,10 +121,16 @@ async def lifespan(app: FastAPI):
                 cache_dir=settings.COURSE_CACHE_DIR,
             ),
         )
+        logger.info("STARTUP 8: SessionManager initialized")
         app.state.session_manager = session_manager
         yield
 
+    except Exception:
+        logger.exception("APPLICATION STARTUP FAILED")
+        raise
+
     finally:
+        logger.info("SHUTDOWN: Cleaning up")
         # 1. Stop active sessions while models are still alive
         if session_manager is not None:
             await _stop_all_sessions(session_manager)
@@ -126,7 +143,7 @@ async def lifespan(app: FastAPI):
             detection_model.release_model()
         if embedding_model is not None:
             embedding_model.release_model()
-
+        logger.info("SHUTDOWN COMPLETE")
 
 app = FastAPI(lifespan=lifespan)
 
