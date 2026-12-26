@@ -1,0 +1,36 @@
+name: face-recognition-attendance
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    env_file:
+      - ../src/.env
+
+    ports:
+      - "7000:7000"
+    volumes:
+      - ../src/weights:/app/weights
+      - ../src/cashed_database:/app/cashed_database
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7000/api/v1/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10m   # allows for a slow first download
+    restart: unless-stopped
+    # NVIDIA GPU.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    devices:
+      - "/dev/video0:/dev/video0"
+
+
+volumes:
+  course_cache:

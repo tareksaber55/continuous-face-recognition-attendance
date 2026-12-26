@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     TRACK_THRESHOLD: float = 0.5
     LOW_TRACK_THRESHOLD: float = 0.35
     MATCH_THRESHOLD: float = 0.8
-    TRACK_BUFFER: int = 30
+    TRACK_BUFFER: int = 10
     FRAME_RATE: int = 30
     BYTETRACK_MOT20: bool = False
 
@@ -60,14 +60,14 @@ class Settings(BaseSettings):
     CAMERA_MAX_READ_FAILURES: int = 100
 
     # ################ Recognition ################
-    RECOGNITION_INTERVAL_PER_TRACK: int = 10
+    RECOGNITION_INTERVAL_PER_TRACK: int = 5
     RECOGNITION_THRESHOLD: float = 0.4
     EMBEDDINGS_DIM: int = 512
 
     # ################ Backend ################
-    BACKEND_BASE_URL: str = "http://localhost:5000"
+    BACKEND_BASE_URL: str = ""
     # {course_id} is replaced with the requested course
-    BACKEND_COURSE_DATABASE_PATH: str = "/api/v1/courses/{course_id}/embeddings"
+    BACKEND_COURSE_DATABASE_PATH: str = "/courses/{course_id}/embeddings"
     BACKEND_API_KEY: str | None = None
     BACKEND_TIMEOUT: float = 30.0  # seconds
     BACKEND_MAX_RETRIES: int = 3  # total attempts
@@ -75,7 +75,7 @@ class Settings(BaseSettings):
 
     # ################ Attendance ################
     # A student is counted at most once per window, no matter how many cameras see them.
-    ATTENDANCE_WINDOW_SECONDS: float = 60.0
+    ATTENDANCE_WINDOW_SECONDS: float = 30.0
 
 
 @lru_cache
