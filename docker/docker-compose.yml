@@ -12,7 +12,7 @@ services:
       - "7000:7000"
     volumes:
       - ../src/weights:/app/weights
-      - ../src/cashed_database:/app/cashed_database
+      - ../src/cached_database:/app/cached_database
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:7000/api/v1/')"]
       interval: 30s

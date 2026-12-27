@@ -5,6 +5,6 @@
 **/.env
 **/.env.*
 src/weights
-src/cashed_database
+src/cached_database
 src/assets
 src/services/temp_cam_test.py
