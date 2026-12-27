@@ -190,6 +190,25 @@ async def enrollment_socket(websocket: WebSocket):
                     })
                     continue
 
+                is_duplicate = False
+                if accepted_embeddings:
+                    similarities = np.dot(
+                        np.asarray(accepted_embeddings),
+                        embedding
+                    )
+                    logger.info(f'Similarity {list(similarities)}')
+
+                    is_duplicate = np.any(
+                        similarities >= settings.DUPLICATE_THRESHOLD
+                    )
+                if is_duplicate:
+                    await websocket.send_json({
+                        "type": ResponseEnums.PHOTO_REJECTED.value,
+                        "reason": "Duplicate Image",
+                        "accepted_count": len(accepted_embeddings),
+                    })
+                    continue
+
                 accepted_embeddings.append(embedding)
 
             except EnrollmentExceptions.NoFaceDetectedError:

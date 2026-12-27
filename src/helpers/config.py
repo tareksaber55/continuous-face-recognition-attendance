@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     MAX_ENROLLMENT_CONNECTIONS: int = 10
     MESSAGE_TIME_OUT: float = 50.0
     ENROLLMENT_ACQUIRING_TIME_OUT: float = 5.0
-
+    DUPLICATE_THRESHOLD: float = 0.95
     # ################ Face quality ################
     MIN_BLUR_SCORE: float = 80.0
     MIN_BRIGHTNESS: float = 40.0
