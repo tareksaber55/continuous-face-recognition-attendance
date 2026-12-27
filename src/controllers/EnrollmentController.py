@@ -16,7 +16,7 @@ class EnrollmentController(BaseController):
 
     def process_enrollment_image(self, image: np.ndarray) -> np.ndarray:
         """Return the embedding of the single face in `image`, or raise if unusable."""
-        faces = self.detection_model.detect_faces(image)
+        faces = self.detection_model.detect_faces(image,self.settings.ENROLLMENT_DETECTION_THRESHOLD)
         if not faces:
             raise EnrollmentExceptions.NoFaceDetectedError()
         if len(faces) > 1:

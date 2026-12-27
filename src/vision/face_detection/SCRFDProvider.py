@@ -82,13 +82,14 @@ class SCRFDProvider:
         return np.repeat(centers, self.num_anchors, axis=0)
 
 
-    def detect(self, image: np.ndarray):
+    def detect(self, image: np.ndarray,detection_threshold:float|None=None):
+        detection_threshold = detection_threshold if detection_threshold else self.confidence_threshold
         """Fast path: returns arrays (bboxes (N,4), scores (N,), landmarks (N,5,2))."""
         blob, scale, (pad_x, pad_y), (original_width, original_height) = (
             self._preprocess_image(image)
         )
         outputs = self.session.run(self.output_names, {self.input_name: blob})
-        detections = self._decode_outputs(outputs)
+        detections = self._decode_outputs(outputs,detection_threshold)
         meta = {
             "scale": scale,
             "pad_x": pad_x,
@@ -98,8 +99,8 @@ class SCRFDProvider:
         }
         return self._postprocess_detections(detections, meta)
 
-    def detect_faces(self, image: np.ndarray):
-        bboxes, scores, landmarks = self.detect(image)
+    def detect_faces(self, image: np.ndarray,detection_threshold:float|None=None):
+        bboxes, scores, landmarks = self.detect(image,detection_threshold)
         return [
             Detection(bbox=b, score=float(s), landmarks=l)
             for b, s, l in zip(bboxes, scores, landmarks)
@@ -146,7 +147,7 @@ class SCRFDProvider:
         )
         return blob, scale, (pad_x, pad_y), (original_width, original_height)
 
-    def _decode_outputs(self, outputs: list[np.ndarray]) -> np.ndarray:
+    def _decode_outputs(self, outputs: list[np.ndarray],detection_threshold:float|None=None) -> np.ndarray:
         """
         Turn raw head outputs into boxes/landmarks in network-input coordinates.
 
@@ -157,6 +158,7 @@ class SCRFDProvider:
 
         Returns (N, 15): [x1, y1, x2, y2, score, 10 landmark coords].
         """
+
         if len(outputs) != 9:
             raise ValueError(f"Expected 9 output tensors, got {len(outputs)}")
 
@@ -170,7 +172,7 @@ class SCRFDProvider:
             scores = scores_outputs[i].reshape(-1)
 
             # Filter first, decode only the survivors
-            mask = scores > self.confidence_threshold
+            mask = scores > detection_threshold
             if not mask.any():
                 continue
 
@@ -235,8 +237,8 @@ if __name__ == "__main__":
         ort.preload_dlls()
     model = SCRFDProvider(
         model_path=model_path,
-        confidence_threshold=0.29,
-        nms_threshold=0.4
+        confidence_threshold=0.25,
+        nms_threshold=0.5
     )
 
     image_path = Path(__file__).parents[2] / "assets" / "Gemini_Generated_Image_eya0xbeya0xbeya0.png"

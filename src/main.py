@@ -41,7 +41,7 @@ def create_detection_model(settings: Settings) -> SCRFDProvider:
 
     return SCRFDProvider(
         model_path=str(model_path),
-        confidence_threshold=settings.DETECTION_CONFIDENCE_THRESHOLD,
+        confidence_threshold=settings.SESSION_DETECTION_THRESHOLD,
         nms_threshold=settings.NMS_IOU_THRESHOLD,
         providers=settings.ONNX_PROVIDER,
     )

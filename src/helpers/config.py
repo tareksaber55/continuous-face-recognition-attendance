@@ -21,7 +21,8 @@ class Settings(BaseSettings):
 
     # ################ Detection ################
     DETECTION_MODEL: str = "scrfd_2.5g_bnkps.onnx"
-    DETECTION_CONFIDENCE_THRESHOLD: float = 0.29
+    SESSION_DETECTION_THRESHOLD: float = 0.25
+    ENROLLMENT_DETECTION_THRESHOLD: float = 0.3
     NMS_IOU_THRESHOLD: float = 0.4
     ONNX_PROVIDER: list[str] = [
         "CUDAExecutionProvider",
@@ -30,7 +31,7 @@ class Settings(BaseSettings):
 
     # ################ ByteTrack ################
     TRACK_THRESHOLD: float = 0.5
-    LOW_TRACK_THRESHOLD: float = 0.35
+    LOW_TRACK_THRESHOLD: float = 0.29
     MATCH_THRESHOLD: float = 0.8
     TRACK_BUFFER: int = 10
     FRAME_RATE: int = 30
@@ -52,7 +53,7 @@ class Settings(BaseSettings):
     MAX_BRIGHTNESS: float = 220.0
 
     # ################ Cameras ################
-    CAMERA_REGISTRY: dict[str, int | str] = {"laptop": 0}
+    CAMERA_REGISTRY: dict[str, int | str] = None
     QUEUE_SIZE: int = 10
     FRAME_WIDTH: int = 640
     FRAME_HEIGHT: int = 640
@@ -60,8 +61,8 @@ class Settings(BaseSettings):
     CAMERA_MAX_READ_FAILURES: int = 100
 
     # ################ Recognition ################
-    RECOGNITION_INTERVAL_PER_TRACK: int = 5
-    RECOGNITION_THRESHOLD: float = 0.4
+    RECOGNITION_INTERVAL_PER_TRACK: int = 15
+    RECOGNITION_THRESHOLD: float = 0.5
     EMBEDDINGS_DIM: int = 512
 
     # ################ Backend ################
@@ -71,7 +72,7 @@ class Settings(BaseSettings):
     BACKEND_API_KEY: str | None = None
     BACKEND_TIMEOUT: float = 30.0  # seconds
     BACKEND_MAX_RETRIES: int = 3  # total attempts
-    COURSE_CACHE_DIR: str = "cashed_database"
+    COURSE_CACHE_DIR: str = "cached_database"
 
     # ################ Attendance ################
     # A student is counted at most once per window, no matter how many cameras see them.
