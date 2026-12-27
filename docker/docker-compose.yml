@@ -28,8 +28,8 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
-    devices:
-      - "/dev/video0:/dev/video0"
+    # devices:
+    #   - "/dev/video0:/dev/video0"
 
 
 volumes:
