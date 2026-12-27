@@ -30,7 +30,3 @@ services:
               capabilities: [gpu]
     # devices:
     #   - "/dev/video0:/dev/video0"
-
-
-volumes:
-  course_cache:
