@@ -196,7 +196,6 @@ async def enrollment_socket(websocket: WebSocket):
                         np.asarray(accepted_embeddings),
                         embedding
                     )
-                    logger.info(f'Similarity {list(similarities)}')
 
                     is_duplicate = np.any(
                         similarities >= settings.DUPLICATE_THRESHOLD
